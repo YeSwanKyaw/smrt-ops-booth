@@ -1,0 +1,57 @@
+SMRT OPS CENTRE - booth setup (no Claude, no internet needed)
+=============================================================
+
+WHAT YOU NEED
+- The laptop, with Python 3 installed (python.org, tick "Add Python to PATH").
+- The TV, either plugged into the laptop OR with its own computer.
+
+STEP 1 - START THE SERVER (on the laptop)
+- Windows: double-click  start-windows.bat
+- Mac:     double-click  start-mac.command
+  (or open a terminal in this folder and run:  python server.py)
+- A black window opens and shows the links. KEEP IT OPEN.
+- If Windows asks about the firewall, click "Allow".
+- The workstation opens in your browser by itself.
+
+STEP 2 - OPEN THE TV SCREEN
+Option A: TV has its own computer
+  1. Put the laptop and the TV computer on the SAME Wi-Fi.
+     (School Wi-Fi often blocks devices talking to each other.
+      If it doesn't connect, turn on a phone hotspot and join
+      BOTH devices to it.)
+  2. On the TV computer, open the "TV (other computer)" link shown
+     in the black window, e.g.  http://192.168.1.23:8000/#wall
+  3. Click Fullscreen.
+
+Option B: TV plugged into the laptop (HDMI)
+  1. Set the display to EXTEND (Windows: press Win + P > Extend).
+  2. Open  http://localhost:8000/#wall  in a new browser window.
+  3. Drag that window onto the TV and click Fullscreen.
+
+STEP 3 - CHECK
+- On the laptop, the left menu should say "TV connected".
+- Click "Start shift" to play. The game goes fullscreen.
+
+DURING THE OPEN HOUSE
+- Esc on the laptop: Resume / Restart for next visitor / End session.
+- The game resets by itself after 2 minutes idle, or 90 seconds
+  after the results screen.
+- Two booths at once? Give each pair of screens its own booth code
+  on the first screen (pick-a-role page).
+
+HELPER CHEAT SHEET (the answers)
+  Ticket: Acknowledge
+  Monitoring: click a red alert
+  Terminal: status / ping gates / logs gates
+  Cloud console > Data centres: Fail over to Data Centre B
+  Monitoring: click the High CPU alert
+  Terminal: logs gates
+  Cloud console > Auto Scaling: Desired servers 6 > Update group size
+  Terminal: test gates
+  Ticket: Power failure at DC-A / too few servers / tick failover + scaling
+          > Save resolution notes > Resolve incident
+
+FILES
+  index.html          the game
+  server.py           the booth server (Python standard library only)
+  fonts/              fonts used offline (SIL Open Font License)

@@ -1,0 +1,1794 @@
+<meta charset="utf-8">
+<title>SMRT Ops Centre</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap">
+<style>
+/* Layout: one page, two roles. Workstation = top bar / tool nav | tool | runbook.
+   Live wall = TV dashboard grid (line map, crowd view + stats, charts + event log). */
+:root {
+  color-scheme: dark;
+  --bg: #0D1117;
+  --bg-deep: #0A0D12;
+  --panel: #151A22;
+  --panel-2: #11161D;
+  --inset: #10151C;
+  --raised: #1B212B;
+  --line: #2A3240;
+  --line-soft: #1F2630;
+  --fg: #E6EAF0;
+  --fg-2: #C9D1DC;
+  --muted: #A0A9B6;
+  --dim: #7E8896;
+  --faint: #6E7886;
+  --accent: #E0352B;
+  --crit: #FF5C5C; --crit-fg: #FF8A8A; --crit-bg: #2A1416; --crit-line: #6B2228;
+  --warn: #F5B041; --warn-fg: #FFD68A; --warn-bg: #2B2212; --warn-line: #6B5220;
+  --ok: #3FC383; --ok-fg: #9EE6C0; --ok-bg: #132219; --ok-line: #24503A;
+  --info: #5AA9FF; --info-fg: #8CC4FF; --info-bg: #142235; --info-line: #27466B;
+  --violet: #B9A6FF;
+  --term-bg: #0A0E14;
+  --prompt: #FF8FB1;
+  --btn: #2F6FD0; --btn-hover: #3B7FE3; --btn-fg: #FFFFFF;
+  --font-ui: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+[hidden] { display: none !important; }
+html, body { height: 100%; margin: 0; }
+body {
+  background: var(--bg); color: var(--fg); font-family: var(--font-ui); font-size: 14px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  box-sizing: border-box; overflow: hidden;
+}
+body.role-wall { background: var(--bg-deep); }
+body.role-chooser { overflow: auto; }
+* { box-sizing: border-box; }
+button, input, select { font-family: inherit; font-size: inherit; color: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: not-allowed; }
+:focus-visible { outline: 2px solid var(--info); outline-offset: 2px; }
+.mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.num { font-variant-numeric: tabular-nums; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+#app { height: 100%; }
+
+/* ---------- shared bits ---------- */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border-radius: 6px; padding: 10px 16px; font-weight: 600; border: 1px solid transparent; }
+.btn-primary { background: var(--btn); color: var(--btn-fg); }
+.btn-primary:hover:not(:disabled) { background: var(--btn-hover); }
+.btn-primary:disabled { background: var(--raised); color: var(--dim); border-color: var(--line); }
+.btn-ghost { background: var(--raised); border: 1px solid var(--line); color: var(--muted); border-radius: 6px; padding: 6px 10px; font-size: 12px; }
+.btn-ghost:hover { color: var(--fg); }
+.btn-outline { background: transparent; border: 1px solid var(--line); color: var(--fg-2); }
+.btn-outline:hover { border-color: var(--muted); color: var(--fg); }
+.btn-danger { background: var(--crit-bg); border: 1px solid var(--crit-line); color: var(--crit-fg); }
+.chip { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; border-radius: 12px; padding: 3px 10px; border: 1px solid; white-space: nowrap; }
+.chip.info { color: var(--info-fg); background: var(--info-bg); border-color: var(--info-line); }
+.chip.ok { color: var(--ok-fg); background: var(--ok-bg); border-color: var(--ok-line); }
+.chip.warn { color: var(--warn-fg); background: var(--warn-bg); border-color: var(--warn-line); }
+.chip.crit { color: var(--crit-fg); background: var(--crit-bg); border-color: var(--crit-line); }
+.chip.mute { color: var(--muted); background: var(--raised); border-color: var(--line); }
+.dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+.dot.ok { background: var(--ok); } .dot.warn { background: var(--warn); } .dot.crit { background: var(--crit); } .dot.mute { background: var(--faint); } .dot.info { background: var(--info); }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
+.label-caps { font-size: 11px; font-weight: 700; letter-spacing: 1px; color: var(--dim); }
+.mark { width: 22px; height: 22px; border-radius: 5px; background: var(--accent); flex-shrink: 0; }
+
+/* ---------- chooser ---------- */
+.chooser { min-height: 100%; display: grid; place-items: center; padding-block: 32px; }
+.chooser-inner { width: min(980px, 100%); display: flex; flex-direction: column; gap: 28px; }
+.ch-head { display: flex; flex-direction: column; gap: 10px; }
+.ch-head .brand-row { display: flex; align-items: center; gap: 12px; }
+.ch-head h1 { margin: 0; font-size: clamp(28px, 4vw, 44px); font-weight: 800; letter-spacing: -0.5px; text-wrap: balance; }
+.ch-head p { margin: 0; color: var(--muted); font-size: 16px; max-width: 62ch; line-height: 1.55; }
+.roles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.role-card { text-align: left; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 22px; display: flex; flex-direction: column; gap: 10px; color: var(--fg); }
+.role-card:hover { border-color: var(--info-line); background: #18202B; }
+.role-card .rc-kicker { font-size: 12px; font-weight: 700; letter-spacing: 1px; color: var(--info-fg); }
+.role-card .rc-title { font-size: 22px; font-weight: 700; }
+.role-card .rc-desc { color: var(--muted); line-height: 1.5; }
+.role-card .rc-go { margin-top: 6px; color: var(--info-fg); font-weight: 600; }
+.ch-setup { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 16px; }
+.ch-box { background: var(--panel-2); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; display: flex; flex-direction: column; gap: 10px; }
+.ch-box h2 { margin: 0; font-size: 14px; font-weight: 700; }
+.ch-box p, .ch-box li { color: var(--muted); line-height: 1.55; margin: 0; }
+.ch-box ol { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; }
+.booth-row { display: flex; align-items: center; gap: 10px; }
+.booth-row input { width: 90px; background: var(--inset); border: 1px solid var(--line); border-radius: 6px; padding: 9px 12px; font-family: var(--font-mono); font-size: 16px; }
+
+/* ---------- workstation ---------- */
+.ws { height: 100%; display: flex; flex-direction: column; position: relative; }
+.ws-top { height: 56px; flex-shrink: 0; display: flex; align-items: center; gap: 16px; padding: 0 16px; background: var(--panel); border: 1px solid var(--line); border-top: 0; border-radius: 0 0 10px 10px; }
+.ws-top .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 15px; white-space: nowrap; }
+.inc-pill { display: flex; align-items: center; gap: 10px; padding: 6px 12px; border-radius: 6px; border: 1px solid; min-width: 0; }
+.inc-pill b { font-size: 13px; white-space: nowrap; }
+.inc-pill span.t { font-size: 13px; color: var(--fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.inc-pill.crit { background: var(--crit-bg); border-color: var(--crit-line); } .inc-pill.crit b { color: #FFB4B4; }
+.inc-pill.warn { background: var(--warn-bg); border-color: var(--warn-line); } .inc-pill.warn b { color: var(--warn-fg); }
+.inc-pill.ok { background: var(--ok-bg); border-color: var(--ok-line); } .inc-pill.ok b { color: var(--ok-fg); }
+.spacer { flex: 1; }
+.timer { display: flex; align-items: center; gap: 8px; font-family: var(--font-mono); font-size: 15px; color: var(--warn); font-variant-numeric: tabular-nums; }
+.who { font-size: 13px; color: var(--muted); white-space: nowrap; }
+.who b { color: var(--fg); }
+.ws-body { flex: 1; min-height: 0; display: grid; grid-template-columns: 210px minmax(0, 1fr) 340px; gap: 12px; padding-block: 12px; }
+.ws-nav { background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; padding: 14px 10px; display: flex; flex-direction: column; gap: 4px; min-height: 0; }
+.nav-item { display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: 6px; color: var(--fg-2); background: transparent; border: 0; font-size: 14px; text-align: left; width: 100%; }
+.nav-item:hover { background: #18202A; }
+.nav-item[aria-current="page"] { color: #fff; background: #1F2733; font-weight: 600; box-shadow: inset 3px 0 0 var(--accent); }
+.nav-item .nl { flex: 1; }
+.nav-badge { font-size: 11px; font-weight: 700; border-radius: 9px; padding: 1px 7px; }
+.nav-badge.crit { background: var(--crit); color: var(--bg); } .nav-badge.warn { background: var(--warn); color: var(--bg); }
+.nav-badge.okt { color: var(--ok); font-weight: 600; padding: 0; }
+.nav-foot { margin-top: auto; padding: 12px 10px 4px; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); display: flex; flex-direction: column; gap: 6px; }
+.nav-foot b { color: var(--fg-2); }
+.nav-foot .row { display: flex; align-items: center; gap: 8px; }
+.ws-main { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.tool { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; overflow: auto; }
+.crumbs { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); flex-wrap: wrap; }
+.crumbs .cur { color: var(--fg); }
+.tool-h { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.tool-h h1 { margin: 0; font-size: 22px; font-weight: 700; }
+
+/* runbook */
+.runbook { background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; display: flex; flex-direction: column; min-height: 0; }
+.rb-head { padding: 16px 18px 12px; border-bottom: 1px solid var(--line); }
+.rb-title { display: flex; align-items: baseline; justify-content: space-between; }
+.rb-title b { font-size: 13px; letter-spacing: 0.6px; }
+.rb-title span { font-size: 12px; color: var(--muted); }
+.progress { height: 6px; border-radius: 3px; background: #252C38; margin-top: 10px; overflow: hidden; }
+.progress > div { height: 100%; background: var(--accent); transition: width 0.4s ease; }
+.rb-body { flex: 1; overflow: auto; padding: 14px 18px; display: flex; flex-direction: column; gap: 14px; }
+.rb-phase-done { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--muted); background: var(--ok-bg); border: 1px solid var(--ok-line); border-radius: 8px; padding: 10px 12px; }
+.rb-phase-done b { color: var(--fg); }
+.rb-plabel { font-size: 11px; font-weight: 700; letter-spacing: 1px; margin-bottom: 6px; }
+.rb-item { display: flex; gap: 10px; align-items: center; font-size: 13.5px; color: var(--muted); padding: 4px 0; }
+.rb-item.todo { color: var(--faint); }
+.rb-item .ring { width: 14px; height: 14px; border: 1.5px solid #4A5464; border-radius: 50%; margin: 0 1px; flex-shrink: 0; }
+.rb-cur { margin: 8px 0; background: #1A2130; border: 1px solid #3C4E70; border-radius: 10px; padding: 14px; }
+.rb-cur .k { font-size: 11px; font-weight: 700; letter-spacing: 1px; color: var(--info-fg); }
+.rb-cur .t { font-size: 16px; font-weight: 600; margin-top: 6px; line-height: 1.35; text-wrap: balance; }
+.rb-cur .d { font-size: 13px; color: var(--muted); margin-top: 6px; line-height: 1.5; }
+.hint { margin-top: 10px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+.hint .hk { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; color: var(--warn); }
+.hint .hx { font-size: 13px; line-height: 1.5; margin-top: 6px; }
+.hint .hx code { font-family: var(--font-mono); background: #0A0E14; border: 1px solid var(--line); border-radius: 4px; padding: 1px 6px; color: #fff; }
+.hint-btn { margin-top: 12px; width: 100%; font-size: 13px; font-weight: 600; color: var(--warn-fg); background: var(--warn-bg); border: 1px solid #8A6A2A; border-radius: 6px; padding: 9px 10px; display: flex; align-items: center; justify-content: center; gap: 8px; }
+.hint-btn.glow { animation: glow 1.4s ease-in-out infinite; }
+@keyframes glow { 0%, 100% { box-shadow: 0 0 0 0 rgba(245,176,65,0); } 50% { box-shadow: 0 0 0 4px rgba(245,176,65,0.35); } }
+.rb-locked { background: #141A22; border: 1px dashed #2F3846; border-radius: 8px; padding: 10px 12px; }
+.rb-locked .lk { display: flex; align-items: center; gap: 8px; font-size: 11px; font-weight: 700; letter-spacing: 1px; color: var(--dim); }
+.rb-locked .ls { font-size: 12.5px; color: #8A94A2; margin-top: 4px; }
+.rb-foot { padding: 12px 18px; border-top: 1px solid var(--line); display: flex; gap: 18px; font-size: 12.5px; color: var(--muted); flex-wrap: wrap; }
+.rb-foot b { margin-left: 4px; }
+
+/* terminal */
+.term { flex: 1; min-height: 240px; display: flex; flex-direction: column; background: var(--term-bg); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.term-bar { height: 34px; flex-shrink: 0; display: flex; align-items: center; gap: 8px; padding: 0 14px; background: #141A23; border-bottom: 1px solid var(--line); }
+.term-bar .t { margin-left: 10px; font-size: 12px; color: var(--muted); font-family: var(--font-mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.term-out { flex: 1; min-height: 0; overflow: auto; padding: 12px 16px 4px; font-family: var(--font-mono); font-size: 14px; line-height: 22px; }
+.term-out div { white-space: pre-wrap; word-break: break-word; }
+.term-in { display: flex; align-items: center; gap: 8px; padding: 6px 16px 12px; font-family: var(--font-mono); font-size: 14px; }
+.term-in label { color: var(--prompt); white-space: nowrap; }
+.term-in input { flex: 1; min-width: 0; background: transparent; border: 0; color: #fff; font-family: var(--font-mono); font-size: 14px; padding: 4px 0; caret-color: #fff; }
+.term-in input:focus { outline: none; }
+.term-in input:disabled { color: var(--dim); }
+.c-p { color: var(--prompt); } .c-w { color: var(--fg); } .c-d { color: var(--dim); } .c-r { color: var(--crit-fg); } .c-a { color: var(--warn); } .c-g { color: var(--ok); } .c-c { color: #7CC4FF; } .c-v { color: var(--violet); }
+.loadbar { display: inline-block; vertical-align: middle; width: 200px; height: 10px; border: 1px solid var(--dim); border-radius: 2px; margin: 0 10px; position: relative; overflow: hidden; }
+.loadbar > i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--ok); }
+.cmdref { flex-shrink: 0; padding: 12px 14px; }
+.cmdref-h { display: flex; align-items: baseline; gap: 12px; margin-bottom: 10px; flex-wrap: wrap; }
+.cmdref-h b { font-size: 13px; letter-spacing: 0.6px; }
+.cmdref-h span { font-size: 12px; color: var(--muted); }
+.cmdref-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.cmdgroup { background: var(--inset); border: 1px solid #252C38; border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 7px; }
+.cmdgroup .gn { font-size: 11px; font-weight: 700; letter-spacing: 1px; }
+.cmd { font-family: var(--font-mono); font-size: 13px; color: var(--fg); }
+.cmd-d { font-size: 11.5px; color: var(--muted); }
+
+/* ticket */
+.tk-sum { padding: 16px 18px; display: flex; flex-direction: column; gap: 14px; }
+.tk-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.tk-row h1 { margin: 0; font-size: 20px; font-weight: 700; }
+.fields { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
+.fields .fl { font-size: 12px; color: var(--dim); }
+.fields .fv { font-size: 14px; margin-top: 4px; }
+.ack-band { display: flex; align-items: center; gap: 14px; background: var(--crit-bg); border: 1px solid var(--crit-line); border-radius: 8px; padding: 12px 14px; flex-wrap: wrap; }
+.ack-band p { margin: 0; flex: 1; min-width: 200px; line-height: 1.5; }
+.tk-cols { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 12px; }
+.tk-sec { padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; }
+.tk-sec h2 { margin: 0; font-size: 15px; font-weight: 700; }
+.tk-sec p.sub { margin: 0; font-size: 12.5px; color: var(--muted); }
+.fld label, .fld legend { font-size: 13px; font-weight: 600; padding: 0; }
+.select { margin-top: 6px; width: 100%; background: var(--inset); border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; font-size: 14px; color: var(--fg); }
+.select.good { border-color: #2E9E6A; } .select.bad { border-color: var(--crit-line); }
+.fb { font-size: 12.5px; margin-top: 6px; display: flex; gap: 6px; align-items: center; }
+.fb.good { color: var(--ok); } .fb.bad { color: var(--crit-fg); }
+fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+.checks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
+.check { display: flex; align-items: center; gap: 10px; font-size: 13.5px; background: var(--inset); border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; }
+.check input { width: 16px; height: 16px; accent-color: var(--btn); }
+.locked-note { display: flex; align-items: center; gap: 10px; color: var(--muted); background: #141A22; border: 1px dashed #2F3846; border-radius: 8px; padding: 14px; font-size: 13px; }
+.timeline { display: flex; flex-direction: column; }
+.tl { display: flex; gap: 12px; }
+.tl .rail { display: flex; flex-direction: column; align-items: center; width: 12px; }
+.tl .rail i { width: 10px; height: 10px; border-radius: 50%; margin-top: 4px; }
+.tl .rail s { flex: 1; width: 2px; background: var(--line); text-decoration: none; }
+.tl .tx { padding-bottom: 12px; }
+.tl .tt { font-family: var(--font-mono); font-size: 12px; color: var(--dim); }
+.tl .td { font-size: 13.5px; margin-top: 2px; }
+
+/* monitor */
+.stats4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.stat { padding: 12px 14px; display: flex; flex-direction: column; gap: 4px; }
+.stat .sl { font-size: 12px; color: var(--muted); }
+.stat .sv { font-size: 24px; font-weight: 700; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.stat canvas { width: 100%; height: 56px; display: block; margin-top: 4px; }
+.mon-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+.alerts { padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+.alert { text-align: left; width: 100%; display: flex; gap: 12px; align-items: flex-start; background: var(--inset); border: 1px solid var(--line); border-radius: 8px; padding: 12px; color: var(--fg); }
+.alert:hover { border-color: #3C4E70; }
+.alert.sel { border-color: var(--info); background: #131D2A; }
+.alert .sev { font-size: 11px; font-weight: 800; letter-spacing: 0.8px; padding: 2px 7px; border-radius: 4px; flex-shrink: 0; margin-top: 1px; }
+.sev.crit { background: var(--crit); color: #1A0A0B; } .sev.warn { background: var(--warn); color: #1A1305; } .sev.done { background: #2F3846; color: var(--muted); }
+.alert .at { font-weight: 600; font-size: 14px; }
+.alert .am { font-size: 12.5px; color: var(--muted); margin-top: 3px; }
+.alert.resolved { opacity: 0.7; }
+.detail { padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; }
+.detail h2 { margin: 0; font-size: 16px; }
+.detail p { margin: 0; color: var(--fg-2); line-height: 1.6; }
+.empty { color: var(--muted); font-size: 13.5px; line-height: 1.6; }
+
+/* console */
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.tab { background: transparent; border: 0; border-bottom: 2px solid transparent; padding: 10px 14px; color: var(--muted); font-weight: 600; }
+.tab[aria-selected="true"] { color: var(--fg); border-bottom-color: var(--info); }
+.dcs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.dc { padding: 18px; display: flex; flex-direction: column; gap: 12px; }
+.dc.down { background: #1E1418; border-color: var(--crit-line); }
+.dc.act { background: #121E17; border-color: var(--ok-line); }
+.dc h2 { margin: 0; font-size: 17px; display: flex; align-items: center; gap: 10px; }
+.dc .dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; font-size: 13px; }
+.dc .dl dt { color: var(--dim); }
+.dc .dl dd { margin: 0; }
+.dc-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: auto; }
+.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
+.tbl th { text-align: left; font-weight: 500; font-size: 12px; color: var(--dim); padding: 8px 10px; border-bottom: 1px solid var(--line); }
+.tbl td { padding: 10px; border-bottom: 1px solid var(--line-soft); }
+.tbl-wrap { overflow-x: auto; }
+.metric4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.metric { padding: 14px 16px; }
+.metric .ml { font-size: 12px; color: var(--muted); }
+.metric .mv { font-size: 26px; font-weight: 700; margin-top: 6px; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.metric .ms { font-size: 12px; color: var(--muted); margin-top: 2px; }
+.metric.hl { background: var(--info-bg); border-color: var(--info-line); }
+.asg-cols { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 12px; }
+.asg-size { padding: 16px 18px; display: flex; flex-direction: column; gap: 14px; }
+.sizes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.sizes label, .sizes .sl-lbl { font-size: 12px; color: var(--muted); }
+.sizes .ro { margin-top: 6px; font-family: var(--font-mono); font-size: 16px; color: var(--muted); background: var(--inset); border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; }
+.stepper { margin-top: 6px; display: flex; align-items: stretch; border: 1px solid var(--info); border-radius: 6px; overflow: hidden; box-shadow: 0 0 0 3px rgba(90,169,255,0.18); }
+.stepper button { width: 44px; font-size: 18px; background: #1B2433; border: 0; color: var(--fg); }
+.stepper input { flex: 1; min-width: 0; text-align: center; font-family: var(--font-mono); font-size: 18px; font-weight: 700; color: #fff; background: var(--inset); border: 0; padding: 9px 0; }
+.capbox { background: var(--inset); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
+.capbar { position: relative; height: 12px; background: #252C38; border-radius: 6px; margin-top: 10px; overflow: visible; }
+.capbar > i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 6px; }
+.capbar > b { position: absolute; top: -5px; bottom: -5px; width: 2px; background: #fff; }
+.row-sb { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; flex-wrap: wrap; }
+.note-box { font-size: 13px; line-height: 1.5; border-radius: 8px; padding: 10px 12px; border: 1px solid; }
+.note-box.warn { color: var(--warn-fg); background: var(--warn-bg); border-color: var(--warn-line); }
+.note-box.crit { color: #FFB4B4; background: var(--crit-bg); border-color: var(--crit-line); }
+.note-box.ok { color: var(--ok-fg); background: var(--ok-bg); border-color: var(--ok-line); }
+
+/* overlays, modals, toasts */
+.overlay { position: absolute; inset: 0; background: rgba(6, 8, 12, 0.82); display: grid; place-items: center; z-index: 20; padding: 16px; }
+.dialog { width: min(640px, 100%); max-height: 100%; overflow: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 26px 28px; display: flex; flex-direction: column; gap: 16px; }
+.dialog h2 { margin: 0; font-size: 26px; font-weight: 800; text-wrap: balance; }
+.dialog p { margin: 0; color: var(--muted); line-height: 1.6; }
+.dialog .acts { display: flex; gap: 10px; flex-wrap: wrap; }
+.dialog ul { margin: 0; padding-left: 18px; color: var(--fg-2); line-height: 1.7; }
+.toasts { position: absolute; top: 66px; right: 12px; display: flex; flex-direction: column; gap: 8px; z-index: 30; width: min(380px, calc(100% - 24px)); pointer-events: none; }
+.toast { pointer-events: auto; border-radius: 8px; padding: 12px 14px; font-size: 13.5px; line-height: 1.45; border: 1px solid; background: var(--panel); box-shadow: 0 8px 24px rgba(0,0,0,0.4); animation: tin 0.25s ease-out; }
+.toast b { display: block; margin-bottom: 2px; }
+.toast.crit { border-color: var(--crit-line); background: #22131A; } .toast.crit b { color: var(--crit-fg); }
+.toast.warn { border-color: var(--warn-line); background: #231C10; } .toast.warn b { color: var(--warn-fg); }
+.toast.ok { border-color: var(--ok-line); background: #10201A; } .toast.ok b { color: var(--ok-fg); }
+.toast.info { border-color: var(--info-line); background: #121C2A; } .toast.info b { color: var(--info-fg); }
+@keyframes tin { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+
+/* results (shared by laptop dialog and wall) */
+.stars { display: flex; gap: 6px; }
+.res-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.res-stat { background: var(--inset); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+.res-stat .l { font-size: 12px; color: var(--muted); }
+.res-stat .v { font-size: 24px; font-weight: 700; margin-top: 4px; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+/* ---------- live wall ---------- */
+.wall { height: 100%; display: flex; flex-direction: column; position: relative; font-size: clamp(12px, 0.75vw, 16px); }
+.w-top { flex-shrink: 0; display: flex; align-items: center; gap: 1.4em; padding: 0.9em 1.4em; background: #121821; border: 1px solid #262E3A; border-top: 0; border-radius: 0 0 12px 12px; flex-wrap: wrap; }
+.w-brand { display: flex; align-items: center; gap: 0.8em; }
+.w-brand .mark { width: 1.9em; height: 1.9em; }
+.w-brand .n { font-size: 1.45em; font-weight: 800; letter-spacing: 0.2px; }
+.w-brand .s { font-size: 0.85em; color: var(--muted); }
+.live { display: flex; align-items: center; gap: 0.5em; font-size: 0.85em; font-weight: 700; color: #fff; background: #B3261E; border-radius: 4px; padding: 0.3em 0.7em; letter-spacing: 1px; }
+.live i { width: 0.55em; height: 0.55em; border-radius: 50%; background: #fff; animation: pulse 1.6s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: 0.35; } }
+.w-status { flex: 1; display: flex; justify-content: center; min-width: 0; }
+.w-banner { display: flex; align-items: center; gap: 0.9em; border-radius: 8px; padding: 0.6em 1.3em; border: 1px solid; min-width: 0; }
+.w-banner b { font-size: 1.2em; font-weight: 800; white-space: nowrap; }
+.w-banner span { font-size: 1.1em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.w-banner.ok { background: var(--ok-bg); border-color: #2E7A54; } .w-banner.ok b { color: var(--ok-fg); }
+.w-banner.warn { background: var(--warn-bg); border-color: #8A6A2A; } .w-banner.warn b { color: var(--warn-fg); }
+.w-banner.crit { background: var(--crit-bg); border-color: #8A2A30; } .w-banner.crit b { color: #FFB4B4; }
+.w-clock { text-align: right; }
+.w-clock .c { font-family: var(--font-mono); font-size: 1.9em; font-weight: 700; font-variant-numeric: tabular-nums; }
+.w-clock .s { font-size: 0.85em; color: var(--muted); display: flex; gap: 0.6em; justify-content: flex-end; align-items: center; }
+.w-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) minmax(0, 0.62fr); gap: 1em; padding-block: 1em; }
+.w-panel { background: #121821; border: 1px solid #262E3A; border-radius: 12px; padding: 1em 1.3em; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.w-ph { display: flex; align-items: center; gap: 1em; flex-wrap: wrap; }
+.w-ph .t { font-size: 1.1em; font-weight: 700; }
+.w-ph .s { font-size: 0.9em; color: var(--muted); }
+.legend { display: flex; align-items: center; gap: 1.2em; font-size: 0.85em; color: var(--muted); margin-left: auto; flex-wrap: wrap; }
+.legend span { display: flex; align-items: center; gap: 0.4em; }
+.w-line { grid-column: 1 / -1; }
+.track { position: relative; height: 7.4em; margin-top: 0.4em; }
+.track .rail { position: absolute; left: 3%; right: 3%; top: 3.7em; height: 0.5em; border-radius: 4px; background: var(--accent); }
+.stn { position: absolute; top: 3.05em; width: 9em; margin-left: -4.5em; display: flex; flex-direction: column; align-items: center; }
+.stn .o { width: 1.4em; height: 1.4em; border-radius: 50%; background: var(--bg-deep); border: 0.25em solid var(--fg); }
+.stn .nm { font-size: 0.95em; font-weight: 500; margin-top: 0.45em; color: var(--fg-2); white-space: nowrap; }
+.stn .cd { font-size: 0.75em; color: var(--dim); font-family: var(--font-mono); }
+.stn.hot .o { width: 1.8em; height: 1.8em; margin-top: -0.2em; border-color: var(--warn); box-shadow: 0 0 0 0.5em rgba(245,176,65,0.18); }
+.stn.hot.crit .o { border-color: var(--crit); box-shadow: 0 0 0 0.5em rgba(255,92,92,0.2); }
+.stn.hot .nm { font-weight: 800; color: var(--warn-fg); }
+.stn.hot.crit .nm { color: #FFB4B4; }
+.stn.hot.ok .o { border-color: var(--fg); box-shadow: none; } .stn.hot.ok .nm { color: var(--fg-2); font-weight: 500; }
+.train { position: absolute; width: 3.4em; height: 1.3em; margin-left: -1.7em; border-radius: 4px; color: var(--bg-deep); font-size: 0.8em; font-weight: 800; display: flex; align-items: center; justify-content: center; font-family: var(--font-mono); }
+.w-crowd { grid-row: 2; }
+.crowd-box { position: relative; flex: 1; min-height: 0; margin-top: 0.8em; }
+.crowd-box canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.crowd-stats { position: absolute; left: 0.8em; bottom: 0.7em; display: flex; gap: 0.6em; flex-wrap: wrap; }
+.cs { background: rgba(10,13,18,0.92); border: 1px solid #2F3846; border-radius: 6px; padding: 0.45em 0.8em; }
+.cs .l { font-size: 0.8em; color: var(--muted); }
+.cs .v { font-size: 1.45em; font-weight: 700; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.w-side { grid-row: 2; display: flex; flex-direction: column; gap: 1em; min-height: 0; }
+.kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1em; }
+.kpi { background: #121821; border: 1px solid #262E3A; border-radius: 12px; padding: 0.9em 1.1em; }
+.kpi .l { font-size: 0.9em; color: var(--muted); }
+.kpi .v { font-size: 2.4em; font-weight: 700; margin-top: 0.1em; font-family: var(--font-mono); font-variant-numeric: tabular-nums; line-height: 1.15; }
+.kpi .s { font-size: 0.85em; color: #8A94A2; }
+.infra { flex: 1; gap: 0.8em; }
+.dcrow { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.8em; }
+.dcbox { border-radius: 8px; padding: 0.75em 0.9em; border: 1px solid; }
+.dcbox .h { display: flex; align-items: center; gap: 0.5em; font-weight: 700; }
+.dcbox .s { font-size: 0.9em; margin-top: 0.25em; }
+.dcbox.crit { background: #24141A; border-color: var(--crit-line); } .dcbox.crit .s { color: #FFB4B4; }
+.dcbox.ok { background: var(--ok-bg); border-color: var(--ok-line); } .dcbox.ok .s { color: var(--ok-fg); }
+.dcbox.mute { background: #141A22; border-color: #2F3846; } .dcbox.mute .s { color: var(--muted); }
+.srvs { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0.6em; }
+.srv { min-height: 4.6em; border-radius: 8px; padding: 0.5em 0.6em; display: flex; flex-direction: column; justify-content: space-between; border: 1px dashed #3A4352; }
+.srv .n { font-size: 0.75em; font-family: var(--font-mono); color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.srv .c { font-size: 1.2em; font-weight: 700; font-family: var(--font-mono); color: #4A5464; }
+.srv .b { height: 0.35em; border-radius: 3px; background: #252C38; overflow: hidden; }
+.srv .b i { display: block; height: 100%; width: 0; transition: width 0.6s ease; }
+.srv.run { border-style: solid; }
+.srv.run .n { color: var(--fg); }
+.srv.hot { background: #1E1418; border-color: var(--crit-line); } .srv.hot .c { color: var(--crit); } .srv.hot .b i { background: var(--crit); }
+.srv.cool { background: #121E17; border-color: var(--ok-line); } .srv.cool .c { color: var(--ok); } .srv.cool .b i { background: var(--ok); }
+.srv.pend { border-style: solid; border-color: var(--warn-line); background: #1E1A12; } .srv.pend .n { color: var(--warn-fg); } .srv.pend .c { color: var(--warn); font-size: 0.95em; }
+.w-bottom { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.25fr); gap: 1em; min-height: 0; }
+.chart .hd { display: flex; align-items: baseline; justify-content: space-between; }
+.chart .hd .t { font-size: 1em; font-weight: 700; }
+.chart .hd .v { font-size: 1.4em; font-weight: 700; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.chart .cv { position: relative; flex: 1; min-height: 3em; margin-top: 0.5em; }
+.chart canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.evlog { overflow: hidden; }
+.ev { display: flex; gap: 0.8em; align-items: baseline; font-size: 0.95em; padding: 0.3em 0; border-bottom: 1px solid #1C232D; }
+.ev .tm { font-family: var(--font-mono); font-size: 0.85em; color: var(--dim); }
+.ev .lv { font-size: 0.75em; font-weight: 700; width: 3.4em; flex-shrink: 0; }
+.ev .tx { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.w-idle { position: absolute; left: 50%; bottom: 2.2em; transform: translateX(-50%); background: rgba(18,24,33,0.96); border: 1px solid var(--info-line); border-radius: 12px; padding: 1em 1.6em; display: flex; align-items: center; gap: 1em; box-shadow: 0 10px 40px rgba(0,0,0,0.5); z-index: 5; max-width: calc(100% - 2em); }
+.w-idle b { font-size: 1.35em; }
+.w-idle span { color: var(--muted); font-size: 1.05em; }
+.w-results { position: absolute; inset: 0; background: var(--bg-deep); z-index: 6; display: flex; flex-direction: column; justify-content: center; padding: 2.4em 3.4em; gap: 2.2em; overflow: auto; font-size: 1.15em; }
+.wr-top { display: flex; align-items: flex-end; gap: 2.5em; flex-wrap: wrap; }
+.wr-top .k { font-size: 1.1em; font-weight: 700; letter-spacing: 2px; color: var(--ok); }
+.wr-top h1 { margin: 0.2em 0 0; font-size: 4.6em; font-weight: 800; line-height: 1.02; letter-spacing: -1px; }
+.wr-top p { font-size: 1.45em; color: var(--muted); margin: 0.5em 0 0; }
+.wr-rating { margin-left: auto; display: flex; flex-direction: column; align-items: flex-end; gap: 0.5em; }
+.wr-rating .r { font-size: 2em; font-weight: 800; }
+.wr-rating .s { font-size: 1em; color: var(--muted); }
+.wr-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.2em; }
+.wr-stat { background: #121821; border: 1px solid #262E3A; border-radius: 12px; padding: 1.2em 1.4em; }
+.wr-stat .l { font-size: 1em; color: var(--muted); }
+.wr-stat .v { font-size: 2.8em; font-weight: 700; margin-top: 0.2em; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.wr-skills { background: #121821; border: 1px solid #262E3A; border-radius: 14px; padding: 1.5em 1.8em; display: flex; flex-direction: column; gap: 1.2em; }
+.wr-skills h2 { margin: 0; font-size: 1.6em; font-weight: 800; }
+.wr-skills h2 span { font-size: 0.65em; color: var(--muted); font-weight: 400; margin-left: 0.8em; }
+.skills { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 1em; }
+.skill { background: #0E131A; border: 1px solid var(--line); border-radius: 10px; padding: 1.1em; display: flex; flex-direction: column; gap: 0.6em; }
+.skill .k { font-size: 0.85em; font-weight: 700; letter-spacing: 1px; }
+.skill .t { font-size: 1.2em; font-weight: 700; line-height: 1.3; }
+.skill .d { font-size: 0.95em; color: var(--muted); line-height: 1.5; flex: 1; }
+.skill .m { font-size: 0.85em; color: var(--fg-2); background: var(--raised); border-radius: 6px; padding: 0.5em 0.6em; font-family: var(--font-mono); }
+.wr-next { text-align: center; font-size: 1.2em; color: var(--muted); }
+
+/* ---------- responsive ---------- */
+@media (max-width: 1180px) {
+  .ws-body { grid-template-columns: 190px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; overflow: auto; }
+  .runbook { grid-column: 1 / -1; max-height: 340px; }
+  .who { display: none; }
+  .cmdref-grid, .stats4, .metric4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .fields { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .w-grid { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; overflow: auto; }
+  .w-line, .w-bottom { grid-column: 1; }
+  .w-crowd, .w-side { grid-row: auto; }
+  .w-crowd { min-height: 340px; }
+  .w-bottom { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .chart { min-height: 160px; }
+  .skills { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 760px) {
+  body { overflow: auto; }
+  .ws, .wall { height: auto; min-height: 100%; }
+  .ws-top { height: auto; flex-wrap: wrap; padding: 10px 12px; }
+  .inc-pill { order: 5; width: 100%; }
+  .ws-body { grid-template-columns: minmax(0, 1fr); }
+  .ws-nav { flex-direction: row; flex-wrap: wrap; }
+  .ws-nav .nav-item { width: auto; }
+  .nav-foot, .label-caps.nl-h { display: none; }
+  .runbook { max-height: none; }
+  .roles, .ch-setup, .tk-cols, .mon-cols, .dcs, .asg-cols, .checks { grid-template-columns: minmax(0, 1fr); }
+  .fields, .res-stats, .wr-stats, .srvs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .w-bottom, .skills, .dcrow { grid-template-columns: minmax(0, 1fr); }
+  .term { min-height: 320px; }
+  .wr-top h1 { font-size: 3em; }
+  .w-results { padding: 1.4em; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+}
+</style>
+
+<div id="app">
+
+<!-- =========================== ROLE CHOOSER =========================== -->
+<section id="chooser" class="chooser" hidden>
+  <div class="chooser-inner">
+    <div class="ch-head">
+      <div class="brand-row"><span class="mark"></span><span class="label-caps">RP OPEN HOUSE · ENTERPRISE CLOUD COMPUTING &amp; MANAGEMENT</span></div>
+      <h1>SMRT Ops Centre</h1>
+      <p>A live incident simulation. A visitor takes the engineer's seat at the laptop and restores the North-South Line. The TV shows the station reacting to every move.</p>
+    </div>
+    <div class="roles">
+      <button class="role-card" id="pickWs" type="button">
+        <span class="rc-kicker">LAPTOP</span>
+        <span class="rc-title">Engineer workstation</span>
+        <span class="rc-desc">Incident ticket, monitoring, cloud console and terminal. The visitor plays here.</span>
+        <span class="rc-go">Open workstation →</span>
+      </button>
+      <button class="role-card" id="pickWall" type="button">
+        <span class="rc-kicker">TV</span>
+        <span class="rc-title">Live operations wall</span>
+        <span class="rc-desc">Line map, live crowd at Woodlands, server health and graphs. Updates from the workstation in real time.</span>
+        <span class="rc-go">Open live wall →</span>
+      </button>
+    </div>
+    <div class="ch-setup">
+      <div class="ch-box">
+        <h2>Booth code</h2>
+        <p>Both screens must use the same code. Change it only if two booths run at once.</p>
+        <div class="booth-row"><label for="boothInput" class="sr">Booth code</label><input id="boothInput" value="1" maxlength="6" autocomplete="off"><span class="chip mute" id="syncChip">Checking live link…</span></div>
+      </div>
+      <div class="ch-box">
+        <h2>Booth setup</h2>
+        <ol>
+          <li><b>Two devices:</b> open this page on the laptop and on the TV's computer. Pick a role on each.</li>
+          <li><b>One laptop plugged into the TV:</b> open this page in two windows. Pick Live wall in one, drag it to the TV, then press Fullscreen.</li>
+          <li>Press <b>Esc</b> on the workstation for Resume, Restart or End session.</li>
+        </ol>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- =========================== WORKSTATION =========================== -->
+<section id="ws" class="ws" hidden>
+  <header class="ws-top">
+    <div class="brand"><span class="mark"></span>SMRT Ops Workstation</div>
+    <div id="incPill" class="inc-pill ok"><span class="dot ok"></span><b>All systems normal</b><span class="t">North-South Line</span></div>
+    <div class="spacer"></div>
+    <div class="timer" aria-label="Time on this incident"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="13" r="8"></circle><path d="M12 9v4l2 2M9 2h6"></path></svg><span id="timerTxt">00:00</span></div>
+    <div class="who">Engineer on duty: <b>Guest</b></div>
+    <button class="btn-ghost" id="wsFsBtn" type="button">Fullscreen</button>
+    <button class="btn-ghost" id="soundBtn" type="button" aria-pressed="true">Sound on</button>
+    <button class="btn-ghost" id="menuBtn" type="button">Esc · Menu</button>
+  </header>
+
+  <div class="ws-body">
+    <nav class="ws-nav" aria-label="Tools">
+      <div class="label-caps nl-h" style="padding: 0 10px 8px">TOOLS</div>
+      <button class="nav-item" type="button" data-tool="ticket"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-2a2 2 0 0 0 0-4z"></path></svg><span class="nl">Incident ticket</span><span class="nav-badge" id="bdg-ticket"></span></button>
+      <button class="nav-item" type="button" data-tool="monitor"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 3v18h18"></path><path d="M7 15l4-4 3 3 5-6"></path></svg><span class="nl">Monitoring</span><span class="nav-badge" id="bdg-monitor"></span></button>
+      <button class="nav-item" type="button" data-tool="console"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M7 18a4.5 4.5 0 0 1-.5-9A6 6 0 0 1 18 9.5a4 4 0 0 1-.5 8.5z"></path></svg><span class="nl">Cloud console</span><span class="nav-badge" id="bdg-console"></span></button>
+      <button class="nav-item" type="button" data-tool="terminal"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 17l6-5-6-5M12 19h8"></path></svg><span class="nl">Terminal</span><span class="nav-badge" id="bdg-terminal"></span></button>
+      <div class="nav-foot">
+        <b>Live wall</b>
+        <div class="row" id="wallLink"><span class="dot mute"></span><span>Waiting for TV</span></div>
+        <div>Booth code <b class="mono" id="boothLbl">1</b></div>
+        <button class="btn-ghost" type="button" id="openWallWin">Open wall in new window</button>
+      </div>
+    </nav>
+
+    <main class="ws-main">
+      <div class="tool" id="tool-ticket"></div>
+      <div class="tool" id="tool-monitor" hidden>
+        <div class="crumbs"><span>Monitoring</span><span>›</span><span class="cur">fare-gates · North-South Line</span></div>
+        <div class="stats4">
+          <div class="card stat"><span class="sl">Server CPU</span><span class="sv" id="mCpu">–</span><canvas id="cCpu" aria-label="Server CPU trend" role="img"></canvas></div>
+          <div class="card stat"><span class="sl">Card taps / second</span><span class="sv" id="mTaps">–</span><canvas id="cTaps" aria-label="Card taps per second trend" role="img"></canvas></div>
+          <div class="card stat"><span class="sl">Gantry availability</span><span class="sv" id="mAvail">–</span><canvas id="cAvail" aria-label="Gantry availability trend" role="img"></canvas></div>
+          <div class="card stat"><span class="sl">Failed card taps</span><span class="sv" id="mErr">–</span><canvas id="cErr" aria-label="Failed card taps trend" role="img"></canvas></div>
+        </div>
+        <div class="mon-cols">
+          <section class="card alerts" aria-label="Alerts"><div class="tool-h"><h1 style="font-size:15px">Alerts</h1><span class="chip mute" id="alertCount">0 active</span></div><div id="alertList" style="display:flex;flex-direction:column;gap:10px"></div></section>
+          <section class="card detail" aria-label="Alert details" id="alertDetail"></section>
+        </div>
+      </div>
+      <div class="tool" id="tool-console" hidden></div>
+      <div class="tool" id="tool-terminal" hidden>
+        <section class="term" aria-label="Terminal">
+          <div class="term-bar"><span class="dot crit"></span><span class="dot warn"></span><span class="dot ok"></span><span class="t">engineer@smrt-ops: ~ (ssh ops-bastion-01)</span></div>
+          <div class="term-out" id="termOut" role="log" aria-live="polite"></div>
+          <form class="term-in" id="termForm" autocomplete="off"><label for="termInput">engineer@smrt-ops:~$</label><input id="termInput" type="text" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Type a command"></form>
+        </section>
+        <section class="card cmdref" aria-label="Command reference">
+          <div class="cmdref-h"><b>COMMAND REFERENCE</b><span>Not every command is the right one. Read the clues first.</span><span class="spacer"></span><span>Systems: <span class="mono" style="color:var(--fg)">gates · app · displays</span></span></div>
+          <div class="cmdref-grid">
+            <div class="cmdgroup"><span class="gn" style="color:var(--info-fg)">CHECK</span><div><div class="cmd">status</div><div class="cmd-d">Health of every service</div></div><div><div class="cmd">monitor</div><div class="cmd-d">Open the live graphs</div></div></div>
+            <div class="cmdgroup"><span class="gn" style="color:var(--violet)">INVESTIGATE</span><div><div class="cmd">ping &lt;system&gt;</div><div class="cmd-d">Does the server reply?</div></div><div><div class="cmd">logs &lt;system&gt;</div><div class="cmd-d">Read the server's error log</div></div><div><div class="cmd">traceroute &lt;system&gt;</div><div class="cmd-d">Trace the network path</div></div></div>
+            <div class="cmdgroup"><span class="gn" style="color:var(--warn)">FIX</span><div><div class="cmd">restart &lt;system&gt;</div><div class="cmd-d">Restart a crashed program</div></div><div><div class="cmd">clear-cache &lt;system&gt;</div><div class="cmd-d">Wipe stored temporary data</div></div><div><div class="cmd">rollback &lt;system&gt;</div><div class="cmd-d">Undo the last software update</div></div></div>
+            <div class="cmdgroup"><span class="gn" style="color:var(--ok)">VERIFY</span><div><div class="cmd">test &lt;system&gt;</div><div class="cmd-d">Run a live check end to end</div></div><div><div class="cmd">help · clear</div><div class="cmd-d">Tips · clear the screen</div></div></div>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <aside class="runbook" id="runbook" aria-label="Runbook"></aside>
+  </div>
+
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+
+  <div class="overlay" id="startOv">
+    <div class="dialog">
+      <span class="label-caps" style="color:var(--info-fg)">SHIFT BRIEFING · 07:59 · MONDAY PEAK HOUR</span>
+      <h2>You're the cloud engineer on duty at the SMRT Ops Centre</h2>
+      <p>The systems behind the North-South Line run on servers in two data centres. Something is about to go wrong. Find out what, and get the trains moving again.</p>
+      <ul>
+        <li>The <b>Runbook</b> on the right tells you what to achieve, not how. Think it through.</li>
+        <li>Use the four tools on the left: Incident ticket, Monitoring, Cloud console and Terminal.</li>
+        <li>Stuck? Each objective has 3 hints. Fewer hints and wrong moves earn a better rating.</li>
+        <li>Watch the TV: it shows the station react to everything you do.</li>
+      </ul>
+      <div class="acts"><button class="btn btn-primary" id="startBtn" type="button">Start shift</button><span class="empty" style="align-self:center">About 3 to 4 minutes</span></div>
+    </div>
+  </div>
+
+  <div class="overlay" id="menuOv" hidden>
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="menuTitle">
+      <h2 id="menuTitle">Paused</h2>
+      <p>The timer keeps running while this menu is open. Resume also returns to fullscreen.</p>
+      <div class="acts">
+        <button class="btn btn-primary" id="mResume" type="button">Resume</button>
+        <button class="btn btn-outline" id="mRestart" type="button">Restart for next visitor</button>
+        <button class="btn btn-danger" id="mEnd" type="button">End session</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="overlay" id="idleOv" hidden>
+    <div class="dialog">
+      <h2>Still there?</h2>
+      <p>No activity for a while. The game resets for the next visitor in <b id="idleCount" class="mono">15</b> seconds.</p>
+      <div class="acts"><button class="btn btn-primary" id="idleStay" type="button">I'm still playing</button></div>
+    </div>
+  </div>
+
+  <div class="overlay" id="foOv" hidden>
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="foTitle">
+      <h2 id="foTitle">Fail over to Data Centre B?</h2>
+      <p>All fare-gates traffic moves from Data Centre A to the standby servers in Data Centre B. Real teams double-check before pressing this.</p>
+      <div class="acts"><button class="btn btn-primary" id="foYes" type="button">Fail over now</button><button class="btn btn-outline" id="foNo" type="button">Cancel</button></div>
+    </div>
+  </div>
+
+  <div class="overlay" id="doneOv" hidden>
+    <div class="dialog" style="width:min(820px,100%)" id="doneBody"></div>
+  </div>
+</section>
+
+<!-- =========================== LIVE WALL =========================== -->
+<section id="wall" class="wall" hidden>
+  <header class="w-top">
+    <div class="w-brand"><span class="mark"></span><div><div class="n">SMRT Operations Control Centre</div><div class="s">North-South Line · Fare systems &amp; cloud infrastructure</div></div></div>
+    <div class="live"><i></i>LIVE</div>
+    <div class="w-status"><div class="w-banner ok" id="wBanner"><b>ALL SYSTEMS NORMAL</b><span>Peak hour service</span></div></div>
+    <div class="w-clock"><div class="c" id="wClock">07:55:00</div><div class="s"><span id="wLink"><span class="dot mute"></span> Waiting for workstation</span><button class="btn-ghost" id="fsBtn" type="button">Fullscreen</button></div></div>
+  </header>
+  <div class="w-grid">
+    <section class="w-panel w-line" aria-label="North-South Line">
+      <div class="w-ph"><span class="t">North-South Line</span><span class="s">NS5 Yew Tee → NS13 Yishun</span>
+        <div class="legend"><span><span style="width:1.6em;height:0.75em;border-radius:3px;background:var(--ok)"></span>Train moving</span><span><span style="width:1.6em;height:0.75em;border-radius:3px;background:var(--warn)"></span>Train held</span><span><span style="width:0.9em;height:0.9em;border-radius:50%;border:0.22em solid var(--warn)"></span>Station affected</span></div>
+      </div>
+      <div class="track" id="track"><div class="rail"></div></div>
+    </section>
+    <section class="w-panel w-crowd" aria-label="Woodlands concourse crowd view">
+      <div class="w-ph"><span class="t">Woodlands (NS9) · Concourse</span><span class="s">Live crowd view from station sensors</span>
+        <div class="legend"><span><span class="dot" style="background:#C9D6E8"></span>Waiting</span><span><span class="dot ok"></span>Through gantry</span><span>1 dot ≈ 12 people</span></div>
+      </div>
+      <div class="crowd-box"><canvas id="crowd" role="img" aria-label="Top-down view of commuters at the Woodlands gantries"></canvas>
+        <div class="crowd-stats"><div class="cs"><div class="l">Waiting at gantries</div><div class="v" id="wWait">0</div></div><div class="cs"><div class="l">Average wait</div><div class="v" id="wAvgWait">0m 05s</div></div><div class="cs"><div class="l">Gantries</div><div class="v" id="wGates">12 / 12</div></div></div>
+      </div>
+    </section>
+    <div class="w-side">
+      <div class="kpis">
+        <div class="kpi"><div class="l">Gantry availability</div><div class="v" id="kAvail">100%</div><div class="s" id="kAvailS">All gantries normal</div></div>
+        <div class="kpi"><div class="l">Card taps / second</div><div class="v" id="kTaps">5,000</div><div class="s">Normal peak: 5,000</div></div>
+        <div class="kpi"><div class="l">Commuters held up</div><div class="v" id="kHeld">0</div><div class="s" id="kHeldS">Across 8 stations</div></div>
+        <div class="kpi"><div class="l">Trains held</div><div class="v" id="kTrains">0 of 5</div><div class="s" id="kTrainsS">Running to timetable</div></div>
+      </div>
+      <section class="w-panel infra" aria-label="Cloud infrastructure">
+        <div class="w-ph"><span class="t">Cloud infrastructure · fare-gates service</span></div>
+        <div class="dcrow"><div class="dcbox ok" id="wDcA"><div class="h">Data Centre A</div><div class="s">Active</div></div><div class="dcbox mute" id="wDcB"><div class="h">Data Centre B</div><div class="s">Standby</div></div></div>
+        <div class="w-ph"><span class="s" id="wSrvLbl">Servers running in Data Centre A</span></div>
+        <div class="srvs" id="wSrvs"></div>
+      </section>
+    </div>
+    <div class="w-bottom">
+      <section class="w-panel chart"><div class="hd"><span class="t">Server CPU</span><span class="v" id="vCpu">22%</span></div><div class="cv"><canvas id="wcCpu" role="img" aria-label="Server CPU trend"></canvas></div></section>
+      <section class="w-panel chart"><div class="hd"><span class="t">Card taps / second</span><span class="v" id="vTaps">5.0k</span></div><div class="cv"><canvas id="wcTaps" role="img" aria-label="Card taps per second trend"></canvas></div></section>
+      <section class="w-panel chart"><div class="hd"><span class="t">Gantry availability</span><span class="v" id="vAvail">100%</span></div><div class="cv"><canvas id="wcAvail" role="img" aria-label="Gantry availability trend"></canvas></div></section>
+      <section class="w-panel evlog" aria-label="Event log"><div class="w-ph" style="margin-bottom:0.5em"><span class="t">Event log</span></div><div id="wEvents"></div></section>
+    </div>
+  </div>
+  <div class="w-idle" id="wIdle"><span class="dot info"></span><b>Live demo</b><span>Take the engineer's seat at the laptop and keep the North-South Line running.</span></div>
+  <div class="w-results" id="wResults" hidden></div>
+</section>
+</div>
+
+<script>
+(() => {
+'use strict';
+
+/* =====================================================================
+   DATA: objectives, hints, events
+   ===================================================================== */
+const PHASES = {
+  respond: { label: 'RESPOND', color: 'var(--info-fg)' },
+  p1: { label: 'PROBLEM 1 · GATES OFFLINE', color: 'var(--crit-fg)' },
+  p2: { label: 'PROBLEM 2 · GATES TOO SLOW', color: '#FFC266' },
+  wrap: { label: 'WRAP UP', color: 'var(--ok)' },
+};
+const PHASE_ORDER = ['respond', 'p1', 'p2', 'wrap'];
+const STEPS = [
+  { phase: 'respond', key: 'ack', kind: 'act', title: 'Take ownership of the incident', desc: 'A P1 alert just came in. Someone has to own it.',
+    hints: ['Before anyone fixes anything, the team needs to know who is handling this.', 'Look at the Incident ticket.', 'Click <b>Acknowledge</b> on the Incident ticket.'] },
+  { phase: 'respond', key: 'alert1', kind: 'diag', title: "Find out what's broken", desc: 'Something is badly wrong with the fare gates. Find the alert that says what.',
+    hints: ['Monitoring systems raise an alert the moment something breaks.', 'Open <b>Monitoring</b> in the left menu.', 'Click a red alert to read its details.'] },
+  { phase: 'p1', key: 'status', kind: 'diag', title: 'Confirm which systems are down', desc: 'Get the full picture before touching anything.',
+    hints: ['Is it just the gates, or other services too?', 'Use the <b>Terminal</b>. Look in the CHECK column of the Command reference.', 'Type <code>status</code>'] },
+  { phase: 'p1', key: 'ping', kind: 'diag', title: 'Is the gate server reachable?', desc: "The gates aren't working. Is their server even answering?",
+    hints: ['Before fixing a server, check you can reach it at all.', 'In the Terminal, use the INVESTIGATE command that tests if a server replies.', 'Type <code>ping gates</code>'] },
+  { phase: 'p1', key: 'logs', kind: 'diag', title: "Find out why the server can't be reached", desc: "The ping failed. Dig for the cause before you try a fix.",
+    hints: ['Everything went down at the <b>same second</b>. What could take out a whole building of servers at once?', 'Servers write down what went wrong in their <b>logs</b>.', 'Type <code>logs gates</code>'] },
+  { phase: 'p1', key: 'failover', kind: 'fix', title: 'Get the gates running again', desc: 'You know the cause. Restore service as fast as you can.',
+    hints: ['Data Centre A has no power. Is there somewhere else the system can run?', 'Open <b>Cloud console</b> › Data centres.', "Click <b>Fail over to Data Centre B</b> and confirm."] },
+  { phase: 'p2', key: 'alert2', kind: 'diag', title: "Gates are back, but slow. Why?", desc: 'Queues are still huge. Find out what is struggling.',
+    hints: ['Monitoring will show which part of the system is under pressure.', 'Open <b>Monitoring</b> and look at the new alerts.', 'Click the <b>High CPU</b> alert.'] },
+  { phase: 'p2', key: 'logs', kind: 'diag', title: 'Find the numbers behind the slowness', desc: 'Something is overloading the servers. How much work are they getting?',
+    hints: ['The servers are on, so why are they slow? Look for numbers.', "Check the gate server's logs in the Terminal.", 'Type <code>logs gates</code>'] },
+  { phase: 'p2', key: 'scale', kind: 'fix', title: 'Make sure the system can handle the crowd', desc: 'Peak-hour demand is far above normal. How many servers do you really need?',
+    hints: ['50,214 taps a second. Each server handles about 10,000. How many servers is that?', 'Open <b>Cloud console</b> › Auto Scaling and change <b>Desired servers</b>.', 'Set Desired servers to <b>6</b> and click <b>Update group size</b>.'] },
+  { phase: 'p2', key: 'test', kind: 'fix', title: "Prove it's fixed", desc: 'Make sure the gates really work before you tell anyone.',
+    hints: ['Never assume a fix worked. Check it.', 'Use the VERIFY command in the Terminal.', 'Type <code>test gates</code>'] },
+  { phase: 'wrap', key: 'notes', kind: 'fix', title: 'Record what caused this incident', desc: "Write down what went wrong so it doesn't happen again.",
+    hints: ['What did the logs say happened at 07:59:58? And why was the backup slow?', 'Open the <b>Incident ticket</b> and fill in the Resolution notes.', 'Cause: <b>power failure at Data Centre A</b>. Slow: <b>too few servers for peak hour</b>. Fixes: <b>failover</b> and <b>scaling up</b>.'] },
+  { phase: 'wrap', key: 'resolve', kind: 'fix', title: 'Close the incident', desc: 'Let everyone know the line is back to normal.',
+    hints: ["Everything is fixed and written up. Time to tell everyone.", 'It is on the Incident ticket.', 'Click <b>Resolve incident</b>.'] },
+];
+const HINT_KIND = ['THINK', 'WHERE TO LOOK', 'THE ANSWER'];
+const HINT_BTN = ['Stuck? Get a hint (3 available)', 'Next hint: where to look', 'Show me the answer'];
+
+// event codes -> [level, text]; shared by workstation activity log and wall event log
+function eventText(code) {
+  const [c, p] = String(code).split('|');
+  switch (c) {
+    case 'pwr': return ['CRIT', 'Data Centre A: power lost'];
+    case 'off': return ['CRIT', 'Fare gates offline at 8 stations'];
+    case 'ack': return ['INFO', 'INC-0042 acknowledged by engineer'];
+    case 'diag': return ['INFO', 'Engineer investigating fare-gates'];
+    case 'fo': return ['INFO', 'Failover to Data Centre B complete'];
+    case 'cpu': return ['WARN', 'CPU 99% on gates-b-01 and gates-b-02'];
+    case 'scale': return ['INFO', 'Scaling fare-gates: 2 → ' + p + ' servers'];
+    case 'short': return ['WARN', p + ' servers running · still not enough capacity'];
+    case 'up': return ['OK', p + ' servers running · CPU 34%'];
+    case 'test': return ['OK', 'Test passed · 24 of 24 gantries online'];
+    case 'notes': return ['INFO', 'Root cause recorded on INC-0042'];
+    case 'res': return ['OK', 'INC-0042 resolved · service normal'];
+    case 'w': return ['WARN', 'No effect: ' + p];
+    default: return ['INFO', c];
+  }
+}
+const LV_COLOR = { CRIT: 'var(--crit)', WARN: 'var(--warn)', INFO: 'var(--info)', OK: 'var(--ok)' };
+
+/* =====================================================================
+   HELPERS
+   ===================================================================== */
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const fmtMMSS = (s) => { s = Math.max(0, Math.floor(s)); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); };
+const fmtN = (n) => Math.round(n).toLocaleString('en-SG');
+const BASE_INC = 7 * 3600 + 59 * 60 + 58; // 07:59:58
+function clockStr(sec) { sec = Math.floor(sec) % 86400; const h = Math.floor(sec / 3600), m = Math.floor(sec / 60) % 60, s = sec % 60; return [h, m, s].map((x) => String(x).padStart(2, '0')).join(':'); }
+function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } }
+function rating(hints, wrong) {
+  const p = hints + wrong;
+  if (p <= 3) return { stars: 3, name: 'Senior Engineer' };
+  if (p <= 7) return { stars: 2, name: 'Engineer' };
+  return { stars: 1, name: 'Trainee Engineer' };
+}
+function starSvg(on, size) {
+  return '<svg width="' + size + '" height="' + size + '" viewBox="0 0 24 24" role="img" aria-label="' + (on ? 'Star earned' : 'Star not earned') + '"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z" fill="' + (on ? '#F5B041' : '#2A3240') + '" stroke="' + (on ? '#B07A1E' : '#3A4352') + '" stroke-width="1.2" stroke-linejoin="round"></path></svg>';
+}
+const SKILLS = [
+  { k: 'var(--info-fg)', t: 'Took ownership of a P1 incident', d: 'Acknowledged the alert and tracked every action in a ticket.', m: 'C381 IT Service & AI Ops' },
+  { k: 'var(--violet)', t: 'Diagnosed the outage', d: 'Used monitoring, status, ping and logs to find the real cause.', m: 'C227 OS & Networking' },
+  { k: 'var(--warn)', t: 'Failed over to a backup data centre', d: 'Moved live traffic from Data Centre A to B.', m: 'C322 Cloud Data Centre Mgmt' },
+  { k: 'var(--ok)', t: 'Scaled servers for peak hour', d: 'Worked out the capacity needed and scaled up.', m: 'C320 Cloud Architecting' },
+  { k: 'var(--prompt)', t: 'Wrote the root-cause report', d: 'Recorded what broke and how it was fixed.', m: 'C381 IT Service & AI Ops' },
+];
+
+/* World model shared by both screens. Input: the synced state. */
+function worldOf(s) {
+  if (!s || (s.mode !== 'play' && s.mode !== 'done')) return 'normal';
+  if (s.res) return 'resolved';
+  if (!s.fo) return 'outage';
+  if (s.sc) return s.up < s.want ? 'recovering' : 'healthy';
+  return 'degraded';
+}
+
+/* Metrics: smooth simulated numbers for charts, driven by the world */
+class Metrics {
+  constructor() { this.cpu = 22; this.taps = 5000; this.avail = 100; this.err = 0.2; this.hist = { cpu: [], taps: [], avail: [], err: [] }; this.acc = 0; this.reset(); }
+  reset() { this.cpu = 22; this.taps = 5000; this.avail = 100; this.err = 0.2; this.hist = { cpu: [], taps: [], avail: [], err: [] }; for (let i = 0; i < 60; i++) this.push(); }
+  push() { const h = this.hist; h.cpu.push(this.cpu); h.taps.push(this.taps); h.avail.push(this.avail); h.err.push(this.err); for (const k in h) if (h[k].length > 60) h[k].shift(); }
+  update(dt, w, s) {
+    const j = () => (Math.random() - 0.5);
+    let tc, tt, ta, te;
+    const up = s ? s.up : 2;
+    switch (w) {
+      case 'outage': tc = 0; tt = 0; ta = 0; te = 100; break;
+      case 'degraded': tc = up > 2 ? 100 : 99; tt = 50214; ta = 33 + (up - 2) * 6; te = 38 - (up - 2) * 4; break;
+      case 'recovering': tc = 60; tt = 50214; ta = 75; te = 10; break;
+      case 'healthy': case 'resolved': tc = 34; tt = 6200; ta = 100; te = 0.3; break;
+      default: tc = 23; tt = 5000; ta = 100; te = 0.2;
+    }
+    const k = (rate) => 1 - Math.exp(-rate * dt);
+    this.cpu += (tc - this.cpu) * k(w === 'outage' ? 6 : 1.4);
+    this.taps += (tt - this.taps) * k(w === 'healthy' || w === 'resolved' ? 0.08 : (w === 'outage' ? 6 : 1.2));
+    this.avail += (ta - this.avail) * k(2);
+    this.err += (te - this.err) * k(2);
+    this.acc += dt;
+    if (this.acc >= 1) {
+      this.acc = 0;
+      this.push();
+      const h = this.hist, n = h.cpu.length - 1;
+      h.cpu[n] = clamp(this.cpu + (w === 'outage' ? 0 : j() * 3), 0, 100);
+      h.taps[n] = Math.max(0, this.taps + (w === 'outage' ? 0 : j() * this.taps * 0.04));
+    }
+  }
+}
+
+/* Canvas line chart */
+function sizeCanvas(cv) {
+  const r = cv.getBoundingClientRect(); const d = window.devicePixelRatio || 1;
+  const w = Math.max(10, Math.round(r.width * d)), h = Math.max(10, Math.round(r.height * d));
+  if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+  return { w, h, d };
+}
+function drawChart(cv, data, max, color, opts) {
+  if (!cv || !cv.isConnected || cv.offsetParent === null) return;
+  const { w, h, d } = sizeCanvas(cv); const g = cv.getContext('2d');
+  g.clearRect(0, 0, w, h);
+  const padL = opts && opts.labels ? 34 * d : 2 * d, padB = 4 * d, padT = 6 * d, padR = 8 * d;
+  const iw = w - padL - padR, ih = h - padT - padB;
+  g.strokeStyle = '#1F2630'; g.lineWidth = 1 * d; g.font = (10 * d) + 'px JetBrains Mono, monospace'; g.fillStyle = '#7E8896';
+  const ticks = (opts && opts.ticks) || [0, max / 2, max];
+  ticks.forEach((t) => { const y = padT + ih - (t / max) * ih; g.beginPath(); g.moveTo(padL, y); g.lineTo(w - padR, y); g.stroke(); if (opts && opts.labels) { g.textAlign = 'right'; g.textBaseline = 'middle'; g.fillText(opts.fmt ? opts.fmt(t) : String(t), padL - 6 * d, y); } });
+  if (opts && opts.threshold != null) { const y = padT + ih - (opts.threshold / max) * ih; g.setLineDash([4 * d, 4 * d]); g.strokeStyle = 'rgba(245,176,65,0.55)'; g.beginPath(); g.moveTo(padL, y); g.lineTo(w - padR, y); g.stroke(); g.setLineDash([]); }
+  if (!data.length) return;
+  const pts = data.map((v, i) => [padL + (i / (data.length - 1)) * iw, padT + ih - (clamp(v, 0, max) / max) * ih]);
+  g.beginPath(); g.moveTo(pts[0][0], padT + ih); pts.forEach((p) => g.lineTo(p[0], p[1])); g.lineTo(pts[pts.length - 1][0], padT + ih); g.closePath();
+  g.fillStyle = color.replace('rgb(', 'rgba(').replace(')', ',0.14)'); g.fill();
+  g.beginPath(); pts.forEach((p, i) => (i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]))); g.strokeStyle = color; g.lineWidth = 2.2 * d; g.lineJoin = 'round'; g.stroke();
+  const e = pts[pts.length - 1]; g.beginPath(); g.arc(e[0], e[1], 3.5 * d, 0, Math.PI * 2); g.fillStyle = color; g.fill();
+}
+const C_RED = 'rgb(255,92,92)', C_BLUE = 'rgb(90,169,255)', C_AMB = 'rgb(245,176,65)', C_GRN = 'rgb(63,195,131)';
+function colorFor(metric, v, w) {
+  if (metric === 'cpu') return v > 85 ? C_RED : v > 60 ? C_AMB : C_GRN;
+  if (metric === 'taps') return v > 20000 ? C_RED : C_BLUE;
+  if (metric === 'avail') return v < 50 ? C_RED : v < 99 ? C_AMB : C_GRN;
+  return v > 5 ? C_RED : C_GRN;
+}
+
+/* =====================================================================
+   SYNC: laptop -> TV. Room (online), BroadcastChannel (same browser),
+   postMessage (a wall window opened from the workstation).
+   ===================================================================== */
+const Sync = {
+  booth: '1', handlers: {}, bc: null, named: null, roomNs: null, popup: null, roomState: 'checking', joinSeq: 0,
+  init() {
+    try { this.bc = new BroadcastChannel('smrt-ops'); this.bc.onmessage = (e) => this.recv(e.data); } catch (e) { this.bc = null; }
+    window.addEventListener('message', (e) => { if (e.data && e.data.__smrt) this.recv(e.data); });
+    if (window.claude && typeof window.claude.use === 'function') {
+      window.claude.use('room').then((room) => { this.roomNs = room; if (!room) { this.setRoomState('off'); return; } this.join(); }).catch(() => this.setRoomState('off'));
+    } else if (/^https?:$/.test(location.protocol)) {
+      // Served by the local booth server (server.py)? Then sync through it over Wi-Fi.
+      fetch('api/ping', { cache: 'no-store' }).then((r) => r.json()).then((j) => { if (j && j.smrt) this.startHttp(); else this.setRoomState('off'); }).catch(() => this.setRoomState('off'));
+    } else { this.setRoomState('off'); }
+  },
+  startHttp() {
+    this.http = true; this.httpSeq = -1; this.setRoomState('lan'); loadLocalFonts();
+    const q = () => '?booth=' + encodeURIComponent(this.booth);
+    const pollState = async () => {
+      try {
+        const r = await fetch('api/state' + q(), { cache: 'no-store' }); const j = await r.json();
+        if (j && j.seq && j.seq !== this.httpSeq && j.data) { this.httpSeq = j.seq; this.recv({ __smrt: 1, type: 'state', data: j.data, booth: this.booth }); }
+      } catch (e) { /* server gone: keep trying */ }
+      setTimeout(pollState, 400);
+    };
+    const pollWall = async () => {
+      try { const r = await fetch('api/wall' + q(), { cache: 'no-store' }); const j = await r.json(); if (j && j.age != null && j.age < 8) this.recv({ __smrt: 1, type: 'wallping', data: {}, booth: this.booth }); } catch (e) { /* ignore */ }
+      setTimeout(pollWall, 3000);
+    };
+    pollState(); pollWall();
+    if (this.onJoined) this.onJoined();
+  },
+  httpPost(path, data) { fetch(path + '?booth=' + encodeURIComponent(this.booth), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data || {}), keepalive: true }).catch(() => {}); },
+  setRoomState(s) { this.roomState = s; if (this.onRoomState) this.onRoomState(s); },
+  async join() {
+    if (!this.roomNs) return;
+    const my = ++this.joinSeq;
+    try { if (this.named) { await this.named.leave(); this.named = null; } } catch (e) { /* ignore */ }
+    try {
+      const r = await this.roomNs.join('smrt-booth-' + this.booth);
+      if (my !== this.joinSeq) { r.leave(); return; }
+      this.named = r;
+      ['state', 'hello', 'wallping'].forEach((t) => r.on(t, (m) => { if (!m.sameTab) this.recv({ __smrt: 1, type: t, data: m.data, booth: this.booth }); }, () => {}));
+      this.setRoomState('on');
+      if (this.onJoined) this.onJoined();
+    } catch (e) { this.setRoomState('off'); }
+  },
+  setBooth(b) { b = String(b || '1').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 6) || '1'; if (b === this.booth && this.named) return; this.booth = b; this.httpSeq = -1; store('smrt.booth', b); this.join(); },
+  on(type, fn) { this.handlers[type] = fn; },
+  recv(msg) { if (!msg || msg.booth !== this.booth) return; const fn = this.handlers[msg.type]; if (fn) fn(msg.data); },
+  send(type, data) {
+    const msg = { __smrt: 1, type, data, booth: this.booth };
+    if (this.bc) { try { this.bc.postMessage(msg); } catch (e) { /* ignore */ } }
+    if (this.popup && !this.popup.closed) { try { this.popup.postMessage(msg, '*'); } catch (e) { /* ignore */ } }
+    if (window.opener && !window.opener.closed) { try { window.opener.postMessage(msg, '*'); } catch (e) { /* ignore */ } }
+    if (this.named) { this.named.emit(type, data).catch(() => {}); }
+    if (this.http) { if (type === 'state') this.httpPost('api/state', data); else if (type === 'wallping') this.httpPost('api/wall', {}); }
+  },
+};
+// Fonts bundled with the local server version (used when Google Fonts can't load)
+function loadLocalFonts() {
+  const faces = [['Inter', 'inter', [400, 500, 600, 700, 800]], ['JetBrains Mono', 'jetbrains-mono', [400, 500, 700]]];
+  let css = '';
+  faces.forEach(([fam, file, ws]) => ws.forEach((w) => { css += "@font-face{font-family:'" + fam + "';font-style:normal;font-weight:" + w + ";font-display:swap;src:url(fonts/" + file + '-latin-' + w + "-normal.woff2) format('woff2');}"; }));
+  const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
+}
+
+/* =====================================================================
+   FULLSCREEN + keep the screen awake
+   ===================================================================== */
+const FS = {
+  want: false, lastExit: 0, lock: null,
+  enter() { this.want = true; const el = document.documentElement; if (!document.fullscreenElement && el.requestFullscreen) el.requestFullscreen().catch(() => {}); this.awake(); },
+  exit() { this.want = false; if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {}); },
+  toggle() { if (document.fullscreenElement) this.exit(); else this.enter(); },
+  awake() { try { if (navigator.wakeLock && !this.lock) navigator.wakeLock.request('screen').then((l) => { this.lock = l; l.addEventListener('release', () => { this.lock = null; }); }).catch(() => {}); } catch (e) { /* ignore */ } },
+};
+document.addEventListener('fullscreenchange', () => {
+  const on = !!document.fullscreenElement;
+  ['wsFsBtn', 'fsBtn'].forEach((id) => { const b = document.getElementById(id); if (b) b.textContent = on ? 'Exit fullscreen' : 'Fullscreen'; });
+  if (!on) { FS.lastExit = performance.now(); if (Role === 'ws' && FS.want && G && G.mode === 'play') showMenu(); }
+});
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && Role !== 'chooser') FS.awake(); });
+
+/* =====================================================================
+   SOUND (soft Web Audio beeps, workstation only)
+   ===================================================================== */
+const Snd = {
+  ctx: null, on: store('smrt.sound') !== 'off',
+  ensure() { if (!this.ctx) { try { this.ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { this.ctx = null; } } if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume(); },
+  tone(f, dur, when, type, vol) {
+    if (!this.on || !this.ctx) return; const c = this.ctx, t = c.currentTime + (when || 0);
+    const o = c.createOscillator(), g = c.createGain(); o.type = type || 'sine'; o.frequency.value = f;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol || 0.06, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + dur + 0.02);
+  },
+  alert() { this.tone(880, 0.18, 0, 'sine', 0.07); this.tone(660, 0.22, 0.22, 'sine', 0.07); this.tone(880, 0.18, 0.6, 'sine', 0.06); this.tone(660, 0.22, 0.82, 'sine', 0.06); },
+  ok() { this.tone(660, 0.12, 0, 'sine', 0.05); this.tone(990, 0.2, 0.1, 'sine', 0.05); },
+  big() { [523, 659, 784, 1046].forEach((f, i) => this.tone(f, 0.25, i * 0.11, 'sine', 0.05)); },
+  bad() { this.tone(180, 0.18, 0, 'triangle', 0.07); this.tone(150, 0.22, 0.16, 'triangle', 0.06); },
+  tick() { this.tone(1400, 0.03, 0, 'square', 0.012); },
+};
+
+/* =====================================================================
+   WORKSTATION
+   ===================================================================== */
+const WS = {};
+let G = null;
+function newGame() {
+  return {
+    mode: 'idle', step: 0, flags: {}, t0: 0, el: 0, hints: 0, wrong: 0, hintLvl: STEPS.map(() => 0),
+    stepT: 0, lastHintT: 0, fo: false, sc: false, want: 2, servers: ['r', 'r'], scaling: false, res: false,
+    events: [], diagLogged: false, tool: 'ticket', consoleTab: 'dc', alertSel: null, acked: false,
+    form: { cause: '', slow: '', fixes: { fo: false, rs: false, sc: false, rb: false }, fb: null }, notesOk: false,
+    desired: 2, busy: false, idleT: 0, epoch: Math.random().toString(36).slice(2, 8), seq: 0, finishedAt: 0,
+  };
+}
+function now() { return performance.now() / 1000; }
+function curStep() { return STEPS[G.step]; }
+function curPhase() { const s = curStep(); return s ? s.phase : 'wrap'; }
+function upCount() { return G.servers.filter((x) => x === 'r').length; }
+function wsWorld() { return worldOf(syncState()); }
+function syncState() {
+  return { v: 1, ep: G.epoch, sq: G.seq, mode: G.mode, step: G.step, el: Math.round(G.el * 10) / 10, hn: G.hints, wr: G.wrong,
+    fo: G.fo, sc: G.sc, want: G.want, up: upCount(), srv: G.servers.join(''), res: G.res, ev: G.events.slice(-10), dc: G.fo ? 'B' : 'A' };
+}
+function pushState() { G.seq++; Sync.send('state', syncState()); }
+function addEvent(code) { G.events.push([Math.round(G.el), code]); if (G.events.length > 40) G.events.shift(); }
+
+function toast(kind, title, text, ms) {
+  const el = document.createElement('div'); el.className = 'toast ' + kind;
+  el.innerHTML = '<b>' + esc(title) + '</b>' + (text ? '<span>' + text + '</span>' : '');
+  $('toasts').appendChild(el); while ($('toasts').children.length > 4) $('toasts').firstChild.remove();
+  setTimeout(() => el.remove(), ms || 5200);
+}
+function wrongMove(label, text) {
+  if (G.mode !== 'play') return;
+  G.wrong++; addEvent('w|' + label); Snd.bad();
+  toast('warn', 'Wrong move (+1)', text);
+  renderRunbook(); pushState();
+}
+
+/* ---- step engine ---- */
+function act(key) {
+  if (G.mode !== 'play') return false;
+  const cur = curStep(); if (!cur) return false;
+  if (cur.key === key) { completeStep(); return true; }
+  for (let i = G.step + 1; i < STEPS.length && STEPS[i].phase === cur.phase; i++) {
+    if (STEPS[i].key === key && STEPS[i].kind === 'diag') { G.flags[i] = true; return 'early'; }
+  }
+  return false;
+}
+function completeStep() {
+  const prevPhase = curPhase();
+  G.step++;
+  while (G.step < STEPS.length && G.flags[G.step]) G.step++;
+  G.stepT = now(); G.lastHintT = now();
+  if (G.step >= STEPS.length) { finishGame(); return; }
+  Snd.ok();
+  const ph = curPhase();
+  if (ph !== prevPhase) {
+    if (ph === 'p1') toast('info', 'Problem 1 unlocked', 'New objectives are in the Runbook.');
+    if (ph === 'p2') toast('warn', 'Problem 2 unlocked', 'The gates work again, but something is still wrong. Watch the TV.');
+    if (ph === 'wrap') toast('ok', 'Service restored', 'Last thing: write up the incident and close it.');
+  }
+  renderAll(); pushState();
+}
+function finishGame() {
+  G.res = true; G.mode = 'done'; G.finishedAt = now(); addEvent('res'); Snd.big();
+  renderAll(); pushState(); showDone();
+}
+
+/* ---- top-level flows ---- */
+function startShift() {
+  Snd.ensure(); FS.enter();
+  G = newGame(); G.mode = 'intro'; G.tool = 'ticket';
+  $('startOv').hidden = true;
+  resetTerminal(); WS.metrics.reset();
+  renderAll(); pushState();
+  toast('info', '07:59 · Morning peak', 'All systems normal. Thousands of commuters are tapping in.', 3200);
+  setTimeout(() => { if (G.mode === 'intro') startIncident(); }, 3200);
+}
+function startIncident() {
+  G.mode = 'play'; G.t0 = now(); G.el = 0; G.stepT = now(); G.lastHintT = now();
+  addEvent('pwr'); addEvent('off');
+  Snd.alert();
+  toast('crit', 'NEW P1 INCIDENT · INC-0042', 'Fare gates offline across the North-South Line.', 6000);
+  G.tool = 'ticket'; renderAll(); pushState();
+}
+function toIdle() {
+  G = newGame(); resetTerminal(); WS.metrics.reset();
+  ['menuOv', 'idleOv', 'foOv', 'doneOv'].forEach((id) => { $(id).hidden = true; });
+  $('startOv').hidden = false; renderAll(); pushState();
+}
+
+/* ---- rendering ---- */
+function renderAll() { renderHeader(); renderNav(); renderRunbook(); renderTool(); }
+function renderHeader() {
+  const w = wsWorld(); const p = $('incPill');
+  let cls = 'ok', b = 'All systems normal', t = 'North-South Line · peak hour';
+  if (w === 'outage') { cls = 'crit'; b = 'INC-0042 · P1 Critical'; t = 'Fare gates offline · North-South Line'; }
+  else if (w === 'degraded') { cls = 'warn'; b = 'INC-0042 · Degraded'; t = 'Gates online but slow · long queues'; }
+  else if (w === 'recovering') { cls = 'warn'; b = 'INC-0042 · Recovering'; t = 'New servers starting up'; }
+  else if (w === 'healthy') { cls = 'ok'; b = 'INC-0042 · Service restored'; t = 'Write up the incident and close it'; }
+  else if (w === 'resolved') { cls = 'ok'; b = 'INC-0042 · Resolved'; t = 'All systems normal'; }
+  p.className = 'inc-pill ' + cls; p.innerHTML = '<span class="dot ' + cls + '"></span><b>' + esc(b) + '</b><span class="t">' + esc(t) + '</span>';
+  $('timerTxt').textContent = fmtMMSS(G.el);
+  $('soundBtn').textContent = Snd.on ? 'Sound on' : 'Sound off'; $('soundBtn').setAttribute('aria-pressed', String(Snd.on));
+}
+function renderNav() {
+  document.querySelectorAll('.nav-item').forEach((b) => { if (b.dataset.tool === G.tool) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+  const w = wsWorld();
+  const tb = $('bdg-ticket'), mb = $('bdg-monitor');
+  tb.className = 'nav-badge'; tb.textContent = '';
+  if (G.mode === 'play' && !G.acked) { tb.className = 'nav-badge crit'; tb.textContent = 'New'; }
+  else if (G.acked && G.mode === 'play') { tb.className = 'nav-badge okt'; tb.textContent = "Ack'd"; }
+  mb.className = 'nav-badge'; mb.textContent = '';
+  const al = activeAlerts().length;
+  if (al) { mb.className = 'nav-badge ' + (w === 'outage' ? 'crit' : 'warn'); mb.textContent = String(al); }
+  else if (G.mode === 'play' || G.mode === 'done') { mb.className = 'nav-badge okt'; mb.textContent = 'All clear'; }
+  ['ticket', 'monitor', 'console', 'terminal'].forEach((t) => { $('tool-' + t).hidden = G.tool !== t; });
+}
+function setTool(t) {
+  G.tool = t; renderNav(); renderTool();
+  if (t === 'terminal') setTimeout(() => $('termInput').focus(), 0);
+}
+function renderTool() {
+  if (G.tool === 'ticket') renderTicket();
+  if (G.tool === 'monitor') renderMonitor();
+  if (G.tool === 'console') renderConsole();
+}
+
+function renderRunbook() {
+  const rb = $('runbook'); const done = G.mode === 'done' ? STEPS.length : (G.mode === 'play' ? G.step : 0);
+  const pct = Math.round((done / STEPS.length) * 100);
+  const r = rating(G.hints, G.wrong);
+  let h = '<div class="rb-head"><div class="rb-title"><b>RUNBOOK · INC-0042</b><span>' + done + ' of ' + STEPS.length + ' done</span></div><div class="progress"><div style="width:' + pct + '%"></div></div></div><div class="rb-body">';
+  if (G.mode !== 'play' && G.mode !== 'done') {
+    h += '<div class="empty">No active incident. The Runbook fills in when an alert comes in.</div>';
+  } else {
+    const curPh = G.mode === 'done' ? null : curPhase();
+    const curIdx = curPh ? PHASE_ORDER.indexOf(curPh) : 99;
+    PHASE_ORDER.forEach((ph, pi) => {
+      const steps = STEPS.map((s, i) => ({ s, i })).filter((x) => x.s.phase === ph);
+      if (pi < curIdx) {
+        h += '<div class="rb-phase-done"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#3FC383" stroke-width="2.5" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg><span><b>' + esc(PHASES[ph].label.split(' · ')[0]) + ' solved</b> · ' + steps.length + ' objectives</span></div>';
+      } else if (pi === curIdx) {
+        h += '<div><div class="rb-plabel" style="color:' + PHASES[ph].color + '">' + esc(PHASES[ph].label) + '</div>';
+        steps.forEach(({ s, i }) => {
+          if (i < G.step || G.flags[i]) h += '<div class="rb-item"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#3FC383" stroke-width="2.5" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg>' + esc(s.title) + '</div>';
+          else if (i === G.step) {
+            const lvl = G.hintLvl[i];
+            h += '<div class="rb-cur"><div class="k">OBJECTIVE ' + (i + 1) + ' · CURRENT</div><div class="t">' + esc(s.title) + '</div><div class="d">' + esc(s.desc) + '</div>';
+            for (let k = 0; k < lvl; k++) h += '<div class="hint"><div class="hk"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.8.7 1 1.5 1 2.5h6c0-1 .2-1.8 1-2.5A6 6 0 0 0 12 3z"></path></svg>HINT ' + (k + 1) + ' OF 3 · ' + HINT_KIND[k] + '</div><div class="hx">' + s.hints[k] + '</div></div>';
+            if (lvl < 3) h += '<button class="hint-btn" id="hintBtn" type="button">' + HINT_BTN[lvl] + '</button>';
+            h += '</div>';
+          } else h += '<div class="rb-item todo"><span class="ring"></span>' + esc(s.title) + '</div>';
+        });
+        h += '</div>';
+      } else {
+        h += '<div class="rb-locked"><div class="lk"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>' + esc(PHASES[ph].label.split(' · ')[0]) + ' · LOCKED</div><div class="ls">' + steps.length + ' objectives. Revealed when you get there.</div></div>';
+      }
+    });
+  }
+  h += '</div><div class="rb-foot"><div>Hints used<b style="color:var(--warn)">' + G.hints + '</b></div><div>Wrong moves<b style="color:var(--crit-fg)">' + G.wrong + '</b></div><div class="spacer"></div><div>Rating<b style="color:var(--fg)">' + r.name.replace(' Engineer', '') + '</b></div></div>';
+  rb.innerHTML = h;
+  const hb = $('hintBtn'); if (hb) hb.addEventListener('click', takeHint);
+}
+function takeHint() {
+  if (G.mode !== 'play') return; const i = G.step; if (G.hintLvl[i] >= 3) return;
+  G.hintLvl[i]++; G.hints++; G.lastHintT = now(); renderRunbook(); pushState();
+}
+
+/* ---- ticket ---- */
+function renderTicket() {
+  const el = $('tool-ticket'); const w = wsWorld();
+  const state = G.mode === 'done' ? ['ok', 'Resolved'] : (!G.acked ? ['crit', 'New'] : ['info', 'In progress']);
+  let h = '<div class="crumbs"><span>Service desk</span><span>›</span><span>Incidents</span><span>›</span><span class="cur">INC-0042</span><span class="spacer"></span><span class="chip info"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 8h.01M11 12h1v5h1"></path></svg>Real ops teams use tools like <b>ServiceNow</b> for this</span></div>';
+  if (G.mode !== 'play' && G.mode !== 'done') {
+    h += '<section class="card tk-sum"><div class="tk-row"><h1>No open incidents</h1><span class="chip ok">All clear</span></div><p class="empty">New incidents appear here the moment monitoring raises an alert.</p></section>';
+    el.innerHTML = h; return;
+  }
+  h += '<section class="card tk-sum" aria-label="Incident summary"><div class="tk-row"><span class="mono" style="color:var(--muted)">INC-0042</span><h1>Fare gates offline – North-South Line</h1><span class="spacer"></span><span class="chip ' + state[0] + '">' + state[1] + '</span></div>';
+  h += '<div class="fields"><div><div class="fl">Priority</div><div class="fv" style="color:var(--crit-fg);font-weight:600">P1 – Critical</div></div><div><div class="fl">Assigned to</div><div class="fv">' + (G.acked ? 'Guest engineer' : '<span style="color:var(--crit-fg)">Nobody yet</span>') + '</div></div><div><div class="fl">Opened</div><div class="fv mono">07:59:58</div></div><div><div class="fl">Affected</div><div class="fv">Woodlands + 7 stations</div></div><div><div class="fl">Service</div><div class="fv mono">fare-gates</div></div></div>';
+  if (!G.acked && G.mode === 'play') h += '<div class="ack-band"><p><b>New P1 incident.</b> Gantries at 8 stations stopped accepting cards at 07:59:58. Thousands of commuters are queueing at peak hour. Nobody owns this yet.</p><button class="btn btn-primary" id="ackBtn" type="button">Acknowledge</button></div>';
+  else h += '<p class="empty" style="margin:0">Automated alert: gantries at 8 North-South Line stations stopped accepting cards at 07:59:58 during morning peak.</p>';
+  h += '</section><div class="tk-cols">';
+  // resolution
+  h += '<section class="card tk-sec" aria-label="Resolution notes"><h2>Resolution notes</h2>';
+  const wrapOpen = G.mode === 'done' || (G.mode === 'play' && STEPS[G.step] && STEPS[G.step].phase === 'wrap');
+  if (!wrapOpen) {
+    h += '<div class="locked-note"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>Fill this in once the service is restored.</div>';
+  } else {
+    const f = G.form, fb = f.fb || {}, dis = G.notesOk ? ' disabled' : '';
+    const opt = (v, t, cur) => '<option value="' + v + '"' + (cur === v ? ' selected' : '') + '>' + esc(t) + '</option>';
+    h += '<div class="fld"><label for="fCause">What caused the outage?</label><select id="fCause" class="select ' + (fb.cause === true ? 'good' : fb.cause === false ? 'bad' : '') + '"' + dis + '>' + opt('', 'Choose an answer…', f.cause) + opt('update', 'A bad software update', f.cause) + opt('power', 'Power failure at Data Centre A', f.cause) + opt('cable', 'A network cable was cut', f.cause) + opt('cards', 'Fare cards stopped working', f.cause) + '</select>' + (fb.cause === true ? '<div class="fb good">✓ Matches what the logs reported at 07:59:58.</div>' : fb.cause === false ? '<div class="fb bad">Not what the logs said. What happened in Data Centre A at 07:59:58?</div>' : '') + '</div>';
+    h += '<div class="fld"><label for="fSlow">Why were the gates still slow after the switch?</label><select id="fSlow" class="select ' + (fb.slow === true ? 'good' : fb.slow === false ? 'bad' : '') + '"' + dis + '>' + opt('', 'Choose an answer…', f.slow) + opt('internet', 'The internet was slow', f.slow) + opt('capacity', 'The backup site had too few servers for peak hour', f.slow) + opt('tap', 'Commuters tapped their cards wrongly', f.slow) + opt('bug', 'A bug in the gantry software', f.slow) + '</select>' + (fb.slow === true ? '<div class="fb good">✓ 2 servers × 10,000 taps/sec could not handle 50,214.</div>' : fb.slow === false ? '<div class="fb bad">Look back at the Auto Scaling numbers: demand vs servers.</div>' : '') + '</div>';
+    const ck = (k, t) => '<label class="check"><input type="checkbox" data-fix="' + k + '"' + (f.fixes[k] ? ' checked' : '') + dis + '>' + esc(t) + '</label>';
+    h += '<fieldset class="fld"><legend>Which fixes actually helped? <span style="font-weight:400;color:var(--muted)">(tick all that apply)</span></legend><div class="checks">' + ck('fo', 'Failed over to Data Centre B') + ck('rs', 'Restarted the gate server') + ck('sc', 'Scaled up the servers') + ck('rb', 'Rolled back a software update') + '</div>' + (fb.fixes === true ? '<div class="fb good">✓ Those are the two changes that fixed it.</div>' : fb.fixes === false ? '<div class="fb bad">Tick only the fixes that changed something. Check the activity log.</div>' : '') + '</fieldset>';
+    if (!G.notesOk) h += '<div><button class="btn btn-primary" id="saveNotes" type="button">Save resolution notes</button></div>';
+    else h += '<div class="note-box ok">Resolution notes saved.</div>';
+    h += '<div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:14px"><button class="btn btn-primary" id="resolveBtn" type="button"' + (G.notesOk && G.mode === 'play' ? '' : ' disabled') + '>Resolve incident</button><span class="empty">' + (G.mode === 'done' ? 'Resolved.' : (G.notesOk ? 'Ready to close.' : 'Unlocks when the notes are saved.')) + '</span></div>';
+  }
+  h += '</section>';
+  // activity log
+  h += '<section class="card tk-sec" aria-label="Activity log"><h2>Activity log</h2><p class="sub">Recorded automatically as you work.</p><div class="timeline">';
+  G.events.slice(-12).forEach(([t, c]) => { const [lv, tx] = eventText(c); h += '<div class="tl"><div class="rail"><i style="background:' + LV_COLOR[lv] + '"></i><s></s></div><div class="tx"><div class="tt">' + clockStr(BASE_INC + t) + '</div><div class="td">' + esc(tx) + '</div></div></div>'; });
+  h += '</div></section></div>';
+  el.innerHTML = h;
+  const ab = $('ackBtn'); if (ab) ab.addEventListener('click', () => { G.acked = true; addEvent('ack'); act('ack'); renderAll(); pushState(); });
+  const fc = $('fCause'); if (fc) fc.addEventListener('change', (e) => { G.form.cause = e.target.value; });
+  const fs = $('fSlow'); if (fs) fs.addEventListener('change', (e) => { G.form.slow = e.target.value; });
+  el.querySelectorAll('[data-fix]').forEach((c) => c.addEventListener('change', (e) => { G.form.fixes[e.target.dataset.fix] = e.target.checked; }));
+  const sn = $('saveNotes'); if (sn) sn.addEventListener('click', saveNotes);
+  const rs = $('resolveBtn'); if (rs) rs.addEventListener('click', () => { if (G.notesOk && curStep() && curStep().key === 'resolve') act('resolve'); });
+}
+function saveNotes() {
+  const f = G.form; const fx = f.fixes;
+  if (!f.cause || !f.slow) { toast('info', 'Finish the form first', 'Answer both questions before saving.'); return; }
+  const fb = { cause: f.cause === 'power', slow: f.slow === 'capacity', fixes: fx.fo && fx.sc && !fx.rs && !fx.rb };
+  f.fb = fb;
+  if (fb.cause && fb.slow && fb.fixes) { G.notesOk = true; addEvent('notes'); if (curStep() && curStep().key === 'notes') act('notes'); else renderAll(); }
+  else { wrongMove('wrong root cause', 'Some answers do not match what happened. Check the red notes on the form.'); renderTicket(); }
+  pushState();
+}
+
+/* ---- monitor ---- */
+function activeAlerts() {
+  const w = wsWorld();
+  if (w === 'outage') return [
+    { id: 'a-dc', sev: 'crit', title: 'No data from Data Centre A', meta: 'All servers · since 07:59:58', detail: 'Every server in Data Centre A stopped reporting at the <b>same second</b>. Services affected: fare-gates, train-arrival-app and station-displays.', counts: 'alert1' },
+    { id: 'a-gates', sev: 'crit', title: 'fare-gates: service down', meta: 'Woodlands + 7 stations · since 07:59:58', detail: 'Gantries at 8 stations are rejecting every card tap. Commuters cannot enter the paid area. The fare-gates service runs in Data Centre A.', counts: 'alert1' },
+  ];
+  if (w === 'degraded') return [
+    { id: 'a-cpu', sev: 'warn', title: 'High CPU on fare-gates servers', meta: G.want > 2 ? G.want + ' of ' + G.want + ' servers above 95%' : '2 of 2 servers above 95%', detail: 'gates-b-01 99% · gates-b-02 98%. When a server is maxed out, card taps wait in a queue. Look at how much work is coming in, and how much each server can handle.', counts: 'alert2' },
+    { id: 'a-lat', sev: 'warn', title: 'Slow gantry responses', meta: 'Average 9.8 s (normal 0.3 s)', detail: 'Gantries are waiting a long time for the server to answer. Slow answers usually mean the servers are overloaded. Check the CPU alert.', counts: null },
+  ];
+  if (w === 'recovering') return [{ id: 'a-rec', sev: 'warn', title: 'Servers starting up', meta: 'Auto Scaling in progress', detail: 'New servers are booting. CPU should drop as they join.', counts: null }];
+  return [];
+}
+function resolvedAlerts() {
+  const w = wsWorld(); const out = [];
+  if (G.fo) out.push({ id: 'r1', title: 'fare-gates: service down', meta: 'Resolved by failover' });
+  if (G.sc && w !== 'degraded') out.push({ id: 'r2', title: 'High CPU on fare-gates servers', meta: 'Resolved by scaling' });
+  return out;
+}
+function renderMonitor() {
+  const list = activeAlerts(); const res = resolvedAlerts();
+  $('alertCount').textContent = list.length + ' active'; $('alertCount').className = 'chip ' + (list.length ? (list[0].sev === 'crit' ? 'crit' : 'warn') : 'ok');
+  let h = '';
+  list.forEach((a) => { h += '<button class="alert' + (G.alertSel === a.id ? ' sel' : '') + '" type="button" data-alert="' + a.id + '"><span class="sev ' + a.sev + '">' + (a.sev === 'crit' ? 'CRITICAL' : 'WARNING') + '</span><span><div class="at">' + esc(a.title) + '</div><div class="am">' + esc(a.meta) + '</div></span></button>'; });
+  res.forEach((a) => { h += '<div class="alert resolved"><span class="sev done">RESOLVED</span><span><div class="at">' + esc(a.title) + '</div><div class="am">' + esc(a.meta) + '</div></span></div>'; });
+  if (!list.length && !res.length) h = '<p class="empty">No alerts. Everything is running normally.</p>';
+  $('alertList').innerHTML = h;
+  $('alertList').querySelectorAll('[data-alert]').forEach((b) => b.addEventListener('click', () => openAlert(b.dataset.alert)));
+  const sel = list.find((a) => a.id === G.alertSel);
+  $('alertDetail').innerHTML = sel ? '<span class="sev ' + sel.sev + '" style="align-self:flex-start;font-size:11px;font-weight:800;padding:2px 7px;border-radius:4px">' + (sel.sev === 'crit' ? 'CRITICAL' : 'WARNING') + '</span><h2>' + esc(sel.title) + '</h2><p>' + sel.detail + '</p><p class="empty">' + esc(sel.meta) + '</p>' : '<h2>Alert details</h2><p class="empty">Select an alert to see what is going on.</p>';
+  drawMonitorCharts();
+}
+function openAlert(id) {
+  G.alertSel = id; const a = activeAlerts().find((x) => x.id === id);
+  if (a && a.counts) { if (a.counts === 'alert2' && !G.events.some((e) => e[1] === 'cpu')) addEvent('cpu'); act(a.counts); }
+  renderMonitor(); renderNav(); pushState();
+}
+function drawMonitorCharts() {
+  if (G.tool !== 'monitor') return; const m = WS.metrics; const w = wsWorld();
+  $('mCpu').textContent = w === 'outage' ? 'No data' : Math.round(m.cpu) + '%';
+  $('mTaps').textContent = w === 'outage' ? '0' : fmtN(m.taps);
+  $('mAvail').textContent = Math.round(m.avail) + '%';
+  $('mErr').textContent = (m.err >= 10 ? Math.round(m.err) : m.err.toFixed(1)) + '%';
+  $('mCpu').style.color = w === 'outage' ? 'var(--crit-fg)' : (m.cpu > 85 ? 'var(--crit-fg)' : 'var(--fg)');
+  drawChart($('cCpu'), m.hist.cpu, 100, colorFor('cpu', m.cpu), { threshold: 80 });
+  drawChart($('cTaps'), m.hist.taps, 60000, colorFor('taps', m.taps), {});
+  drawChart($('cAvail'), m.hist.avail, 100, colorFor('avail', m.avail), {});
+  drawChart($('cErr'), m.hist.err, 100, colorFor('err', m.err), {});
+}
+
+/* ---- console ---- */
+function renderConsole() {
+  const el = $('tool-console'); const w = wsWorld(); const tab = G.consoleTab;
+  const chip = { dc: 'Regions and Availability Zones', servers: 'EC2 instances', asg: 'EC2 Auto Scaling' }[tab];
+  let h = '<div class="crumbs"><span>Cloud Console</span><span>›</span><span>Compute</span><span>›</span><span class="cur">' + { dc: 'Data centres', servers: 'Servers', asg: 'Auto Scaling groups › fare-gates-asg' }[tab] + '</span><span class="spacer"></span><span class="chip info"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 8h.01M11 12h1v5h1"></path></svg>In AWS this is called <b>' + chip + '</b></span></div>';
+  h += '<div class="tabs" role="tablist"><button class="tab" role="tab" type="button" data-ctab="dc" aria-selected="' + (tab === 'dc') + '">Data centres</button><button class="tab" role="tab" type="button" data-ctab="servers" aria-selected="' + (tab === 'servers') + '">Servers</button><button class="tab" role="tab" type="button" data-ctab="asg" aria-selected="' + (tab === 'asg') + '">Auto Scaling</button></div>';
+  const inc = G.mode === 'play';
+  if (tab === 'dc') {
+    const aDown = inc || G.mode === 'done' ? true : false;
+    const aState = !aDown ? ['act', 'Active · serving all traffic'] : ['down', 'Offline · power lost at 07:59:58'];
+    const bState = G.fo ? ['act', 'Active · serving all traffic since failover'] : ['', 'Standby · 2 servers ready'];
+    h += '<div class="dcs">';
+    h += '<section class="card dc ' + aState[0] + '"><h2><span class="dot ' + (aDown ? 'crit' : 'ok') + '"></span>Data Centre A <span class="chip ' + (aDown ? 'crit' : 'ok') + '">' + (aDown ? 'Offline' : 'Primary') + '</span></h2><dl class="dl"><dt>Status</dt><dd>' + aState[1] + '</dd><dt>Location</dt><dd>Site A (primary)</dd><dt>Servers</dt><dd>gates-a-01, gates-a-02</dd><dt>Power</dt><dd style="color:' + (aDown ? 'var(--crit-fg)' : 'var(--ok)') + '">' + (aDown ? 'No power (UPS failed)' : 'Normal') + '</dd></dl><div class="dc-actions"><button class="btn btn-outline" type="button" id="dcRestartA">Restart all servers</button></div></section>';
+    h += '<section class="card dc ' + bState[0] + '"><h2><span class="dot ' + (G.fo ? 'ok' : 'mute') + '"></span>Data Centre B <span class="chip ' + (G.fo ? 'ok' : 'mute') + '">' + (G.fo ? 'Active' : 'Standby') + '</span></h2><dl class="dl"><dt>Status</dt><dd>' + bState[1] + '</dd><dt>Location</dt><dd>Site B (backup, 20 km away)</dd><dt>Servers</dt><dd>' + (G.fo ? G.servers.length + ' in fare-gates group' : 'gates-b-01, gates-b-02 (standby)') + '</dd><dt>Power</dt><dd style="color:var(--ok)">Normal</dd></dl><div class="dc-actions">' + (G.fo ? '<span class="chip ok">Serving traffic</span>' : '<button class="btn btn-primary" type="button" id="dcFailover">Fail over to Data Centre B</button>') + '</div></section>';
+    h += '</div><p class="empty">Big systems run in more than one data centre, so that if one site fails, another can take over.</p>';
+  } else if (tab === 'servers') {
+    const rows = [];
+    const aDown = inc || G.mode === 'done';
+    rows.push(['gates-a-01', 'A', aDown ? ['crit', 'Unreachable'] : ['ok', 'Running'], aDown ? '–' : '23%']);
+    rows.push(['gates-a-02', 'A', aDown ? ['crit', 'Unreachable'] : ['ok', 'Running'], aDown ? '–' : '22%']);
+    G.servers.forEach((st, i) => {
+      const name = 'gates-b-0' + (i + 1); let s, cpu;
+      if (!G.fo) { s = ['mute', 'Standby']; cpu = '–'; }
+      else if (st === 'p') { s = ['warn', 'Pending']; cpu = '–'; }
+      else { s = ['ok', 'Running']; cpu = (w === 'degraded' ? (99 - i) : (w === 'recovering' ? 70 : 34)) + '%'; }
+      rows.push([name, 'B', s, cpu]);
+    });
+    h += '<section class="card" style="padding:16px 18px"><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Server</th><th>Site</th><th>Status</th><th>CPU</th><th><span class="sr">Actions</span></th></tr></thead><tbody>';
+    rows.forEach((r) => { h += '<tr><td class="mono">' + r[0] + '</td><td>DC-' + r[1] + '</td><td><span style="display:inline-flex;align-items:center;gap:6px"><span class="dot ' + r[2][0] + '"></span>' + r[2][1] + '</span></td><td class="mono" style="color:' + (parseInt(r[3], 10) > 90 ? 'var(--crit-fg)' : 'var(--fg)') + '">' + r[3] + '</td><td style="text-align:right"><button class="btn-ghost" type="button" data-reboot="' + r[0] + '">Reboot</button></td></tr>'; });
+    h += '</tbody></table></div></section>';
+  } else {
+    const site = G.fo ? 'Data Centre B' : 'Data Centre A';
+    const status = !G.fo && (inc || G.mode === 'done') ? ['crit', 'No power'] : (w === 'degraded' ? ['warn', 'Overloaded'] : (w === 'recovering' ? ['warn', 'Scaling'] : ['ok', 'Healthy']));
+    const demand = w === 'degraded' || w === 'recovering' ? 50214 : (inc ? 0 : 5000);
+    const cpu = w === 'outage' ? '–' : (w === 'degraded' ? '99%' : (w === 'recovering' ? '70%' : (G.sc ? '34%' : '23%')));
+    h += '<div class="tool-h"><h1 class="mono">fare-gates-asg</h1><span class="chip ' + status[0] + '">' + status[1] + '</span><span class="empty">Running in <b style="color:var(--fg)">' + site + '</b></span></div>';
+    h += '<div class="metric4"><div class="card metric"><div class="ml">Card taps per second</div><div class="mv" style="color:' + (demand > 20000 ? 'var(--crit-fg)' : 'var(--fg)') + '">' + (w === 'outage' ? '–' : fmtN(demand > 20000 ? demand : WS.metrics.taps)) + '</div><div class="ms">Normal peak: 5,000</div></div><div class="card metric"><div class="ml">Servers running</div><div class="mv">' + (G.fo ? upCount() : (inc ? 0 : 2)) + '</div><div class="ms">' + (G.fo ? 'In Data Centre B' : 'Group default size: 2') + '</div></div><div class="card metric"><div class="ml">Average CPU</div><div class="mv" style="color:' + (cpu === '99%' ? 'var(--crit-fg)' : 'var(--fg)') + '">' + cpu + '</div><div class="ms">Alarm above 80%</div></div><div class="card metric hl"><div class="ml" style="color:var(--info-fg)">Capacity per server</div><div class="mv">10,000</div><div class="ms">taps per second each</div></div></div>';
+    h += '<div class="asg-cols"><section class="card asg-size" aria-label="Group size"><div><div style="font-size:15px;font-weight:700">Group size</div><div class="empty" style="margin-top:4px">How many servers should run? The console launches or removes servers to match.</div></div>';
+    h += '<div class="sizes"><div><span class="sl-lbl">Minimum</span><div class="ro" id="asgMin">2</div></div><div><label for="asgDesired" style="color:var(--fg);font-weight:600">Desired servers</label><div class="stepper"><button type="button" id="asgMinus" aria-label="Fewer servers">−</button><input id="asgDesired" inputmode="numeric" value="' + G.desired + '"' + (G.scaling ? ' disabled' : '') + '><button type="button" id="asgPlus" aria-label="More servers">+</button></div></div><div><span class="sl-lbl">Maximum</span><div class="ro" id="asgMax">10</div></div></div>';
+    h += '<div class="capbox" id="capBox"></div>';
+    h += '<div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn btn-primary" type="button" id="asgUpdate"' + (G.scaling ? ' disabled' : '') + '>Update group size</button><button class="btn btn-outline" type="button" id="asgCancel">Cancel</button></div></section>';
+    h += '<section class="card" style="padding:16px 18px;display:flex;flex-direction:column;gap:10px" aria-label="Servers in this group"><div style="font-size:15px;font-weight:700">Servers in this group</div><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Server</th><th>Status</th><th>Site</th><th>CPU</th></tr></thead><tbody>';
+    const list = G.fo ? G.servers.map((st, i) => ['gates-b-0' + (i + 1), st]) : [['gates-a-01', inc || G.mode === 'done' ? 'x' : 'r'], ['gates-a-02', inc || G.mode === 'done' ? 'x' : 'r']];
+    list.forEach(([n, st], i) => {
+      const s = st === 'x' ? ['crit', 'Unreachable'] : st === 'p' ? ['warn', 'Pending'] : ['ok', 'Running'];
+      const c = st !== 'r' ? '–' : (w === 'degraded' ? (99 - (i % 2)) + '%' : (w === 'recovering' ? '70%' : (G.sc ? '34%' : '23%')));
+      h += '<tr><td class="mono">' + n + '</td><td><span style="display:inline-flex;align-items:center;gap:6px"><span class="dot ' + s[0] + '"></span>' + s[1] + '</span></td><td>DC-' + (G.fo ? 'B' : 'A') + '</td><td class="mono" style="color:' + (c === '99%' || c === '98%' ? 'var(--crit-fg)' : 'var(--fg)') + '">' + c + '</td></tr>';
+    });
+    h += '</tbody></table></div><p class="empty" style="margin:0">New servers show as Pending, then Running, a few seconds each. Watch the TV while they start.</p></section></div>';
+  }
+  el.innerHTML = h;
+  el.querySelectorAll('[data-ctab]').forEach((b) => b.addEventListener('click', () => { G.consoleTab = b.dataset.ctab; renderConsole(); }));
+  const fo = $('dcFailover'); if (fo) fo.addEventListener('click', tryFailover);
+  const ra = $('dcRestartA'); if (ra) ra.addEventListener('click', () => {
+    if (G.mode !== 'play') { toast('info', 'Not needed', 'Data Centre A is healthy.'); return; }
+    wrongMove('restart Data Centre A', "Data Centre A has no power. You can't restart servers that have no electricity.");
+  });
+  el.querySelectorAll('[data-reboot]').forEach((b) => b.addEventListener('click', () => {
+    if (G.mode !== 'play') { toast('info', 'Not needed', 'That server is healthy.'); return; }
+    const n = b.dataset.reboot; const w2 = wsWorld();
+    if (n.indexOf('-a-') > 0) wrongMove('reboot ' + n, n + ' is in Data Centre A, which has no power. Rebooting does nothing.');
+    else if (!G.fo) toast('info', 'Standby server', n + ' is on standby. It is not serving traffic yet.');
+    else if (w2 === 'degraded') wrongMove('reboot ' + n, n + ' rebooted and hit 99% CPU again within seconds. It is not broken, it is overwhelmed.');
+    else toast('info', 'Not needed', n + ' is healthy.');
+  }));
+  if (tab === 'asg') {
+    const inp = $('asgDesired');
+    const setD = (v) => { G.desired = clamp(Math.round(Number(v) || 0), 2, 10); inp.value = G.desired; renderCap(); };
+    $('asgMinus').addEventListener('click', () => { if (!G.scaling) setD(G.desired - 1); });
+    $('asgPlus').addEventListener('click', () => { if (!G.scaling) setD(G.desired + 1); });
+    inp.addEventListener('input', () => { const v = parseInt(inp.value, 10); if (!isNaN(v)) { G.desired = clamp(v, 2, 10); renderCap(); } });
+    inp.addEventListener('blur', () => setD(inp.value));
+    $('asgUpdate').addEventListener('click', tryScale);
+    $('asgCancel').addEventListener('click', () => setD(G.want));
+    renderCap();
+  }
+}
+function renderCap() {
+  const box = $('capBox'); if (!box) return; const w = wsWorld();
+  const n = G.desired, cap = n * 10000, demand = (w === 'degraded' || w === 'recovering') ? 50214 : (G.sc ? 6200 : 5000);
+  const ok = cap >= demand; const max = Math.max(cap, demand) * 1.1;
+  box.innerHTML = '<div class="row-sb"><span class="empty">Capacity with ' + n + ' server' + (n > 1 ? 's' : '') + '</span><span class="mono">' + n + ' × 10,000 = <b>' + fmtN(cap) + '</b> taps/sec</span></div><div class="capbar"><i style="width:' + (cap / max * 100).toFixed(1) + '%;background:' + (ok ? '#2E9E6A' : 'var(--crit)') + '"></i><b style="left:' + (demand / max * 100).toFixed(1) + '%"></b></div><div class="row-sb" style="margin-top:8px;font-size:12px"><span class="empty" style="font-size:12px">White line = demand now: ' + fmtN(demand) + '</span><span style="font-weight:600;color:' + (ok ? 'var(--ok)' : 'var(--crit-fg)') + '">' + (ok ? (n >= 9 && w === 'degraded' ? 'Enough, but more servers than you need' : 'Enough capacity') : 'Not enough capacity') + '</span></div>';
+}
+function tryFailover() {
+  if (G.mode !== 'play') { toast('info', 'Not needed', 'Data Centre A is healthy.'); return; }
+  const k = curStep() && curStep().key;
+  if (G.fo) return;
+  if (STEPS.findIndex((s) => s.key === 'failover') > G.step) {
+    toast('info', 'Hold on', "You haven't found the cause yet. Good engineers diagnose before they change things. Follow the Runbook.");
+    return;
+  }
+  if (k === 'failover') $('foOv').hidden = false;
+}
+async function doFailover() {
+  $('foOv').hidden = true; if (G.fo || G.busy) return;
+  G.busy = true; toast('info', 'Failing over…', 'Moving fare-gates traffic to Data Centre B.', 3000);
+  const btn = $('dcFailover'); if (btn) { btn.disabled = true; btn.textContent = 'Failing over…'; }
+  await sleep(2800);
+  G.busy = false; G.fo = true; G.servers = ['r', 'r']; G.want = 2; G.desired = 2;
+  addEvent('fo'); toast('ok', 'Failover complete', 'Data Centre B is now serving all traffic.');
+  act('failover'); renderAll(); pushState();
+}
+function tryScale() {
+  const w = wsWorld(); const n = G.desired;
+  if (G.mode !== 'play') { toast('info', 'Not needed', 'Current capacity is fine.'); return; }
+  if (G.scaling) return;
+  if (!G.fo) { wrongMove('scale up in Data Centre A', "This group's servers are in Data Centre A, which has no power. New servers can't start there."); return; }
+  if (STEPS.findIndex((s) => s.key === 'scale') > G.step) { toast('info', 'Hold on', 'Find out why the gates are slow first. Follow the Runbook.'); return; }
+  if (w !== 'degraded') { toast('info', 'Not needed', 'Capacity is already fine.'); return; }
+  if (n === G.want) { toast('info', 'No change', 'The group already runs ' + n + ' servers.'); return; }
+  if (n < G.want) { wrongMove('scale down', 'Fewer servers means even less capacity. Demand is 50,214 taps a second.'); return; }
+  // launch servers
+  const add = n - G.servers.length; for (let i = 0; i < add; i++) G.servers.push('p');
+  G.want = n; G.scaling = true; addEvent('scale|' + n);
+  const enough = n * 10000 >= 50214;
+  if (enough) { G.sc = true; }
+  toast('info', 'Launching ' + add + ' server' + (add > 1 ? 's' : ''), 'Watch the TV while they start.', 3000);
+  renderAll(); pushState();
+  bootServers(enough, n);
+}
+async function bootServers(enough, n) {
+  for (let i = 0; i < G.servers.length; i++) {
+    if (G.servers[i] === 'p') { await sleep(1100); if (!G || G.mode !== 'play') return; G.servers[i] = 'r'; Snd.tick(); renderHeader(); if (G.tool === 'console') renderConsole(); pushState(); }
+  }
+  G.scaling = false;
+  if (enough) {
+    addEvent('up|' + n);
+    if (n >= 9) toast('ok', 'Scaled up', 'It works, but ' + n + ' servers costs more than you need. Cloud teams also watch the bill: 6 would do.', 7000);
+    else toast('ok', 'Scaled up', n + ' servers × 10,000 = ' + fmtN(n * 10000) + ' taps/sec. Enough for 50,214.');
+    act('scale');
+  } else {
+    addEvent('short|' + n);
+    wrongMove('scaled to only ' + n, n + ' × 10,000 = ' + fmtN(n * 10000) + ' taps/sec, but demand is 50,214. Still not enough. Try again.');
+  }
+  renderAll(); pushState();
+}
+
+/* ---- terminal ---- */
+const T = { hist: [], hi: -1 };
+function tline(text, cls) { const d = document.createElement('div'); d.className = cls || 'c-w'; d.textContent = text; $('termOut').appendChild(d); $('termOut').scrollTop = $('termOut').scrollHeight; return d; }
+function resetTerminal() {
+  $('termOut').innerHTML = ''; T.hist = []; T.hi = -1;
+  tline('SMRT Ops Centre · incident console v4.2', 'c-d');
+  tline('Type a command and press Enter. Commands are listed below.', 'c-d');
+}
+async function printLines(lines, gap) { for (const [t, c] of lines) { tline(t, c); await sleep(gap == null ? 70 : gap); } }
+async function loadBar(label, ms) {
+  const d = tline('', 'c-c'); d.innerHTML = esc(label) + '<span class="loadbar"><i></i></span><span class="pc">0%</span>';
+  const bar = d.querySelector('i'), pc = d.querySelector('.pc'); const t0 = performance.now();
+  await new Promise((res) => { const step = () => { const k = Math.min(1, (performance.now() - t0) / ms); bar.style.width = (k * 100) + '%'; pc.textContent = Math.round(k * 100) + '%'; if (k < 1) requestAnimationFrame(step); else res(); }; requestAnimationFrame(step); });
+}
+const SYS = { gates: 'gates', gate: 'gates', 'fare-gates': 'gates', faregates: 'gates', app: 'app', 'train-app': 'app', 'train-arrival-app': 'app', displays: 'displays', display: 'displays', screens: 'displays', 'station-displays': 'displays' };
+const SYSNAME = { gates: 'fare-gates', app: 'train-arrival-app', displays: 'station-displays' };
+const CMDS = ['status', 'monitor', 'ping', 'logs', 'traceroute', 'restart', 'clear-cache', 'rollback', 'test', 'help', 'clear', 'failover', 'scale'];
+function lev(a, b) { const m = []; for (let i = 0; i <= b.length; i++) m[i] = [i]; for (let j = 0; j <= a.length; j++) m[0][j] = j; for (let i = 1; i <= b.length; i++) for (let j = 1; j <= a.length; j++) m[i][j] = b[i - 1] === a[j - 1] ? m[i - 1][j - 1] : Math.min(m[i - 1][j - 1] + 1, m[i][j - 1] + 1, m[i - 1][j] + 1); return m[b.length][a.length]; }
+function suggest(c) { let best = null, bd = 3; CMDS.forEach((x) => { const d = lev(c, x); if (d < bd) { bd = d; best = x; } }); return best; }
+
+async function runCommand(raw) {
+  const line = raw.trim(); if (!line) return;
+  tline('engineer@smrt-ops:~$ ' + line, 'c-p');
+  T.hist.push(line); T.hi = T.hist.length;
+  const parts = line.toLowerCase().split(/\s+/); const cmd = parts[0]; const argRaw = parts[1]; const sys = argRaw ? SYS[argRaw] : null;
+  const w = wsWorld(); const inc = G.mode === 'play';
+  const needSys = ['ping', 'logs', 'traceroute', 'restart', 'clear-cache', 'rollback', 'test'];
+  if (needSys.includes(cmd) && !sys) {
+    if (!argRaw) tline('Usage: ' + cmd + ' <system>    systems: gates, app, displays', 'c-a');
+    else tline(cmd + ": unknown system '" + argRaw + "'. Try: gates, app or displays", 'c-a');
+    return;
+  }
+  switch (cmd) {
+    case 'help':
+      await printLines([['Use the Command reference under this terminal. Commands look like:  ping gates', 'c-c'], ['Not sure what to do next? Check the Runbook objective, or press its hint button.', 'c-c']]); return;
+    case 'clear': $('termOut').innerHTML = ''; return;
+    case 'monitor': tline('Opening Monitoring…', 'c-c'); await sleep(300); setTool('monitor'); return;
+    case 'failover': tline('Failover is done in the Cloud console › Data centres.', 'c-c'); return;
+    case 'scale': case 'scale-up': tline('Scaling is done in the Cloud console › Auto Scaling.', 'c-c'); return;
+    case 'status': await cmdStatus(w); if (inc) { logDiag(); act('status'); } break;
+    case 'ping': await cmdPing(w, sys); if (inc && (curPhase() === 'p1' || sys === 'gates')) { logDiag(); act('ping'); } break;
+    case 'logs': await cmdLogs(w, sys); if (inc && (curPhase() !== 'p2' || sys === 'gates')) { logDiag(); act('logs'); } break;
+    case 'traceroute': await cmdTrace(w, sys); break;
+    case 'restart': await cmdRestart(w, sys); break;
+    case 'clear-cache':
+      await loadBar('Clearing cache on ' + SYSNAME[sys] + ' ', 1200);
+      if (w === 'outage') { tline('clear-cache: cannot reach ' + SYSNAME[sys] + ' (host unreachable)', 'c-r'); wrongMove('clear-cache ' + sys, "You can't clear a cache on a server you can't reach. Find out why it's unreachable."); }
+      else if (w === 'degraded') { tline('Cache cleared. No change: CPU still 99%.', 'c-a'); wrongMove('clear-cache ' + sys, 'Clearing the cache made no difference. The problem is not stored data.'); }
+      else tline('Cache cleared. Nothing changed (it was healthy).', 'c-d');
+      break;
+    case 'rollback':
+      await loadBar('Checking deployments for ' + SYSNAME[sys] + ' ', 1100);
+      tline('rollback: no software updates in the last 7 days. Nothing to roll back.', 'c-a');
+      if (inc && (w === 'outage' || w === 'degraded')) wrongMove('rollback ' + sys, 'Nobody changed the software recently, so rolling back cannot be the fix.');
+      break;
+    case 'test': await cmdTest(w, sys); break;
+    default: {
+      tline(cmd + ': command not found', 'c-r');
+      const s = suggest(cmd); if (s) tline("Did you mean '" + s + "'?", 'c-c'); else tline('Check the Command reference below.', 'c-d');
+    }
+  }
+  renderRunbook();
+}
+function logDiag() { if (!G.diagLogged) { G.diagLogged = true; addEvent('diag'); pushState(); } }
+async function cmdStatus(w) {
+  const rows = { normal: [['OK', 'dc-a'], ['OK', 'dc-a'], ['OK', 'dc-a']], outage: [['DOWN', 'dc-a'], ['DOWN', 'dc-a'], ['DOWN', 'dc-a']], degraded: [['SLOW', 'dc-b'], ['SLOW', 'dc-b'], ['OK', 'dc-b']], recovering: [['SLOW', 'dc-b'], ['OK', 'dc-b'], ['OK', 'dc-b']], healthy: [['OK', 'dc-b'], ['OK', 'dc-b'], ['OK', 'dc-b']], resolved: [['OK', 'dc-b'], ['OK', 'dc-b'], ['OK', 'dc-b']] }[w];
+  const col = { OK: 'c-g', DOWN: 'c-r', SLOW: 'c-a' };
+  const names = ['fare-gates        ', 'train-arrival-app ', 'station-displays  '];
+  await sleep(250);
+  await printLines([['SERVICE           STATUS   SITE', 'c-d']].concat(rows.map((r, i) => [names[i] + r[0].padEnd(9) + r[1], col[r[0]]])));
+  const summary = { normal: ['All 3 services healthy.', 'c-g'], outage: ['3 of 3 services DOWN since 07:59:58.', 'c-a'], degraded: ['Services are up on Data Centre B, but fare-gates is responding slowly.', 'c-a'], recovering: ['New servers are joining. Response times improving.', 'c-a'], healthy: ['All 3 services healthy on Data Centre B.', 'c-g'], resolved: ['All 3 services healthy on Data Centre B.', 'c-g'] }[w];
+  tline(summary[0], summary[1]);
+}
+async function cmdPing(w, sys) {
+  const ip = { gates: '10.20.4.11', app: '10.20.4.21', displays: '10.20.4.31' }[sys];
+  const host = SYSNAME[sys] + (w === 'normal' ? '-a' : (G.fo ? '-b' : '-a'));
+  tline('PING ' + host + ' (' + (G.fo ? ip.replace('10.20', '10.40') : ip) + '): 56 data bytes', 'c-w');
+  if (w === 'outage') { for (let i = 0; i < 3; i++) { await sleep(600); tline('Request timeout for icmp_seq ' + i, 'c-r'); } tline('--- 3 packets transmitted, 0 received, 100% packet loss', 'c-a'); return; }
+  const slow = w === 'degraded' && sys === 'gates';
+  for (let i = 0; i < 3; i++) { await sleep(slow ? 700 : 250); const ms = slow ? (780 + Math.round(Math.random() * 120)) : (1 + Math.round(Math.random() * 2)); tline('64 bytes from ' + host + ': icmp_seq=' + i + ' time=' + ms + ' ms', slow ? 'c-a' : 'c-g'); }
+  tline('--- 3 packets transmitted, 3 received, 0% packet loss' + (slow ? '  (normal time: 2 ms)' : ''), slow ? 'c-a' : 'c-g');
+}
+async function cmdLogs(w, sys) {
+  tline('Reading logs for ' + SYSNAME[sys] + '…', 'c-d'); await sleep(400);
+  let L;
+  if (w === 'normal') L = [['[07:58:40] INFO  2 servers healthy, CPU 23%', 'c-g'], ['[07:58:41] INFO  4,980 card taps/sec (normal peak)', 'c-g']];
+  else if (w === 'outage') L = [['[07:59:58] ERROR dc-a: mains power lost', 'c-r'], ['[07:59:58] ERROR dc-a: backup battery (UPS) failed to start', 'c-r'], ['[07:59:58] FATAL ' + (sys === 'gates' ? 'gates-a-01, gates-a-02' : SYSNAME[sys] + '-a-01') + ': power off', 'c-r'], ['[08:00:01] INFO  dc-b: standby site healthy, 2 servers on standby', 'c-g']];
+  else if (w === 'degraded') {
+    if (sys !== 'gates') L = [['[08:01:30] WARN  waiting a long time for replies from fare-gates', 'c-a'], ['[08:01:31] INFO  this service itself is healthy on dc-b', 'c-g']];
+    else L = [['[08:01:15] INFO  now serving from dc-b with ' + upCount() + ' servers', 'c-c'], ['[08:01:40] WARN  card taps/sec: 50,214   (normal peak: 5,000)', 'c-a'], ['[08:01:41] WARN  gates-b-01 CPU 99%   12,880 taps waiting', 'c-a'], ['[08:01:41] WARN  gates-b-02 CPU 98%   12,410 taps waiting', 'c-a'], ['[08:01:42] INFO  capacity: about 10,000 taps/sec per server', 'c-c']];
+  } else L = [['[08:02:50] INFO  ' + upCount() + ' servers healthy on dc-b, CPU ' + (w === 'recovering' ? '70' : '34') + '%', 'c-g'], ['[08:02:51] INFO  waiting taps cleared, response 0.2 s', 'c-g']];
+  await printLines(L, 110);
+}
+async function cmdTrace(w, sys) {
+  tline('traceroute to ' + SYSNAME[sys] + ', 30 hops max', 'c-w');
+  const hops = [['1  ops-bastion-01   0.4 ms', 'c-w'], ['2  core-router-1    1.1 ms', 'c-w']];
+  await printLines(hops, 300);
+  if (w === 'outage') { await sleep(500); tline('3  dc-a-core-switch   * * *  (no response)', 'c-r'); tline('Trace stops at the Data Centre A switch.', 'c-a'); }
+  else { await sleep(300); tline('3  dc-b-core-switch  2.0 ms', 'c-w'); tline('4  ' + SYSNAME[sys] + '-b     2.3 ms', 'c-g'); }
+}
+async function cmdRestart(w, sys) {
+  if (w === 'outage') { await sleep(500); tline('restart: cannot reach ' + SYSNAME[sys] + ' (host unreachable)', 'c-r'); tline("  You can't restart a server you can't reach. Find out why first.", 'c-c'); wrongMove('restart ' + sys, 'The server is unreachable, so it cannot be restarted.'); return; }
+  await loadBar('Restarting ' + SYSNAME[sys] + ' ', 1800);
+  if (w === 'degraded' && sys === 'gates') { tline('Restarted gates-b-01 and gates-b-02.', 'c-w'); await sleep(900); tline('CPU back at 99% within 5 seconds.', 'c-r'); tline("  The servers aren't broken. They're overwhelmed.", 'c-c'); wrongMove('restart gates', 'Restarting does not add capacity. The servers are overloaded, not broken.'); return; }
+  if (inIncident(w)) { tline(SYSNAME[sys] + ' restarted. No change.', 'c-a'); wrongMove('restart ' + sys, 'That service was not the problem.'); return; }
+  tline(SYSNAME[sys] + ' restarted. It was already healthy.', 'c-d');
+}
+function inIncident(w) { return w === 'outage' || w === 'degraded' || w === 'recovering'; }
+async function cmdTest(w, sys) {
+  await loadBar('Running live test on ' + SYSNAME[sys] + ' ', 1500);
+  if (w === 'outage') { tline('FAIL  test tap timed out after 10 s', 'c-r'); return; }
+  if (w === 'degraded' && sys === 'gates') { tline('SLOW  test tap accepted after 9.6 s (target: under 0.5 s)', 'c-a'); tline('FAIL  only 4 of 12 Woodlands gantries responding in time', 'c-r'); return; }
+  if (w === 'recovering') { tline('SLOW  servers still starting. Try again in a moment.', 'c-a'); return; }
+  if (sys !== 'gates') { tline('PASS  ' + SYSNAME[sys] + ' responding normally', 'c-g'); if (G.mode === 'play' && curStep() && curStep().key === 'test') tline('  The incident is about the fare gates. Test those.', 'c-c'); return; }
+  tline('PASS  test tap accepted in 0.21 s', 'c-g'); tline('PASS  24 of 24 gantries online at Woodlands', 'c-g');
+  if (G.mode === 'play' && curStep() && curStep().key === 'test') { addEvent('test'); act('test'); }
+}
+
+/* ---- done / results ---- */
+function resultsHtml(s, big) {
+  const r = rating(s.hn, s.wr); let stars = ''; for (let i = 0; i < 3; i++) stars += starSvg(i < r.stars, big ? 54 : 34);
+  return { r, stars };
+}
+function showDone() {
+  const { r, stars } = resultsHtml({ hn: G.hints, wr: G.wrong });
+  $('doneBody').innerHTML = '<span class="label-caps" style="color:var(--ok)">INCIDENT RESOLVED</span><h2>Service resumed. Great work, engineer.</h2><div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap"><div class="stars">' + stars + '</div><div><div style="font-size:20px;font-weight:800">' + r.name + '</div><div class="empty">Rating based on hints and wrong moves</div></div></div>' +
+    '<div class="res-stats"><div class="res-stat"><div class="l">Time to resolve</div><div class="v">' + fmtMMSS(G.el) + '</div></div><div class="res-stat"><div class="l">Hints used</div><div class="v" style="color:var(--warn)">' + G.hints + '</div></div><div class="res-stat"><div class="l">Wrong moves</div><div class="v" style="color:var(--crit-fg)">' + G.wrong + '</div></div><div class="res-stat"><div class="l">Servers</div><div class="v" style="color:var(--ok)">2 → ' + G.want + '</div></div></div>' +
+    '<p>You took ownership of a P1 incident, diagnosed a power failure, failed over to a backup data centre, scaled servers for peak hour and wrote the root-cause report. The TV shows what each step is called and where it is taught.</p>' +
+    '<div class="acts"><button class="btn btn-primary" type="button" id="nextVisitor">Next visitor</button><span class="empty" style="align-self:center">Resets automatically in <b class="mono" id="doneCount">90</b> s</span></div>';
+  $('doneOv').hidden = false;
+  $('nextVisitor').addEventListener('click', toIdle);
+}
+
+/* ---- workstation wiring ---- */
+function initWorkstation() {
+  if (WS.ready) return; WS.ready = true;
+  WS.metrics = new Metrics();
+  G = newGame(); resetTerminal();
+  document.querySelectorAll('.nav-item').forEach((b) => b.addEventListener('click', () => setTool(b.dataset.tool)));
+  $('termForm').addEventListener('submit', async (e) => {
+    e.preventDefault(); if (G.busyTerm) return; const v = $('termInput').value; $('termInput').value = '';
+    G.busyTerm = true; $('termInput').disabled = true;
+    try { await runCommand(v); } finally { G.busyTerm = false; $('termInput').disabled = false; if (G.tool === 'terminal') $('termInput').focus(); }
+  });
+  $('termInput').addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowUp') { if (T.hist.length) { T.hi = Math.max(0, T.hi - 1); $('termInput').value = T.hist[T.hi] || ''; } e.preventDefault(); }
+    else if (e.key === 'ArrowDown') { T.hi = Math.min(T.hist.length, T.hi + 1); $('termInput').value = T.hist[T.hi] || ''; e.preventDefault(); }
+    else if (e.key === 'Tab') {
+      e.preventDefault(); const v = $('termInput').value; const p = v.split(' ');
+      if (p.length === 1) { const m = CMDS.filter((c) => c.startsWith(p[0])); if (m.length === 1) $('termInput').value = m[0] + ' '; }
+      else if (p.length === 2) { const m = ['gates', 'app', 'displays'].filter((c) => c.startsWith(p[1])); if (m.length === 1) $('termInput').value = p[0] + ' ' + m[0]; }
+    }
+  });
+  $('startBtn').addEventListener('click', startShift);
+  $('menuBtn').addEventListener('click', openMenu);
+  $('mResume').addEventListener('click', () => { $('menuOv').hidden = true; if (FS.want) FS.enter(); });
+  $('wsFsBtn').addEventListener('click', () => FS.toggle());
+  $('mRestart').addEventListener('click', toIdle);
+  $('mEnd').addEventListener('click', () => { toIdle(); showRole('chooser'); });
+  $('foYes').addEventListener('click', doFailover);
+  $('foNo').addEventListener('click', () => { $('foOv').hidden = true; });
+  $('idleStay').addEventListener('click', () => { $('idleOv').hidden = true; G.idleT = 0; });
+  $('soundBtn').addEventListener('click', () => { Snd.on = !Snd.on; store('smrt.sound', Snd.on ? 'on' : 'off'); Snd.ensure(); renderHeader(); });
+  $('openWallWin').addEventListener('click', () => {
+    const url = location.href.split('#')[0] + '#wall';
+    let win = null; try { win = window.open(url, 'smrt-wall', 'popup,width=1280,height=760'); } catch (e) { win = null; }
+    if (win) { Sync.popup = win; toast('ok', 'Wall window opened', 'Drag it to the TV and press Fullscreen there.'); setTimeout(pushState, 1500); }
+    else toast('info', 'Open it yourself', 'Open this same page in another window or device and choose Live operations wall.', 7000);
+  });
+  ['pointerdown', 'keydown'].forEach((ev) => document.addEventListener(ev, () => { if (G) G.idleT = 0; }, true));
+  Sync.on('hello', () => pushState());
+  Sync.on('wallping', () => { WS.wallSeen = now(); });
+  Sync.onJoined = () => pushState();
+  renderAll();
+  // loop
+  let last = now();
+  setInterval(() => {
+    if (Role !== 'ws') return;
+    const t = now(); const dt = Math.min(1, t - last); last = t;
+    if (G.mode === 'play') G.el = t - G.t0;
+    WS.metrics.update(dt, wsWorld(), { up: upCount() });
+    renderHeader();
+    if (G.tool === 'monitor') drawMonitorCharts();
+    // hint glow after 25 s on the same objective
+    const hb = $('hintBtn'); if (hb) hb.classList.toggle('glow', G.mode === 'play' && t - Math.max(G.stepT, G.lastHintT) > 25);
+    // wall link indicator
+    const seen = WS.wallSeen && t - WS.wallSeen < 8;
+    $('wallLink').innerHTML = '<span class="dot ' + (seen ? 'ok' : 'mute') + '"></span><span>' + (seen ? 'TV connected' : 'Waiting for TV') + '</span>';
+    // idle handling
+    if (G.mode === 'play') {
+      G.idleT += dt;
+      if (G.idleT > 120 && $('idleOv').hidden) { $('idleOv').hidden = false; WS.idleLeft = 15; }
+      if (!$('idleOv').hidden) { WS.idleLeft -= dt; $('idleCount').textContent = String(Math.max(0, Math.ceil(WS.idleLeft))); if (WS.idleLeft <= 0) toIdle(); }
+    }
+    if (G.mode === 'done') { const left = 90 - (t - G.finishedAt); const dc = $('doneCount'); if (dc) dc.textContent = String(Math.max(0, Math.ceil(left))); if (left <= 0) toIdle(); }
+  }, 250);
+  setInterval(() => { if (Role === 'ws') pushState(); }, 2500);
+}
+function openMenu() { if ($('startOv').hidden) $('menuOv').hidden = !$('menuOv').hidden; }
+function showMenu() { if ($('startOv').hidden) $('menuOv').hidden = false; }
+
+/* =====================================================================
+   LIVE WALL
+   ===================================================================== */
+const W = { s: null, lastMsg: 0, elAt: 0, idleT0: now() };
+const STATIONS = [['Yew Tee', 'NS5'], ['Kranji', 'NS7'], ['Marsiling', 'NS8'], ['Woodlands', 'NS9'], ['Admiralty', 'NS10'], ['Sembawang', 'NS11'], ['Canberra', 'NS12'], ['Yishun', 'NS13']];
+const STN_X = STATIONS.map((_, i) => 0.03 + i * (0.94 / 7));
+function initWall() {
+  if (W.ready) return; W.ready = true;
+  W.metrics = new Metrics(); W.held = 0;
+  // stations + trains
+  const tr = $('track'); let h = '<div class="rail"></div>';
+  STATIONS.forEach((s, i) => { h += '<div class="stn' + (s[0] === 'Woodlands' ? ' hot ok' : '') + '" id="stn' + i + '" style="left:' + (STN_X[i] * 100).toFixed(2) + '%"><div class="o"></div><div class="nm">' + s[0] + '</div><div class="cd">' + s[1] + '</div></div>'; });
+  W.trains = [{ id: 'T07', x: 0.12, d: 1 }, { id: 'T12', x: 0.47, d: 1 }, { id: 'T19', x: 0.80, d: 1 }, { id: 'T04', x: 0.30, d: -1 }, { id: 'T15', x: 0.66, d: -1 }];
+  W.trains.forEach((t, i) => { h += '<div class="train" id="trn' + i + '">' + t.id + '</div>'; t.dwell = 0; });
+  tr.innerHTML = h;
+  W.crowd = new Crowd($('crowd'));
+  $('fsBtn').addEventListener('click', () => FS.toggle());
+  Sync.on('state', (s) => {
+    if (!s || s.v !== 1) return;
+    if (W.s && s.ep === W.s.ep && s.sq < W.s.sq) return;
+    const prevMode = W.s ? W.s.mode : null; const prevWorld = worldOf(W.s);
+    W.s = s; W.lastMsg = now(); W.elAt = now();
+    const wd = worldOf(s);
+    if (wd !== prevWorld) { if (wd === 'outage' && prevWorld === 'normal') { W.metrics.reset(); W.held = 0; W.crowd.burst(60); } }
+    if (s.mode === 'intro' && prevMode !== 'intro') { W.metrics.reset(); W.held = 0; }
+    renderWallState();
+  });
+  Sync.onJoined = () => Sync.send('hello', {});
+  Sync.send('hello', {});
+  setInterval(() => { if (Role === 'wall') Sync.send('wallping', {}); }, 3000);
+  renderWallState();
+  let last = now(); let acc = 0;
+  const loop = () => {
+    if (Role !== 'wall') { W.raf = requestAnimationFrame(loop); return; }
+    const t = now(); const dt = Math.min(0.1, t - last); last = t; acc += dt;
+    const wd = worldOf(W.s);
+    W.metrics.update(dt, wd, W.s || { up: 2 });
+    W.crowd.update(dt, wd); W.crowd.draw();
+    moveTrains(dt, wd);
+    if (acc > 0.5) { acc = 0; renderWallTick(); }
+    W.raf = requestAnimationFrame(loop);
+  };
+  W.raf = requestAnimationFrame(loop);
+}
+function wallEl() { const s = W.s; if (!s || (s.mode !== 'play' && s.mode !== 'done')) return null; return s.mode === 'play' ? s.el + (now() - W.elAt) : s.el; }
+function renderWallState() {
+  const s = W.s; const wd = worldOf(s);
+  const b = $('wBanner');
+  const B = {
+    normal: ['ok', 'ALL SYSTEMS NORMAL', 'Peak hour service on the North-South Line'],
+    outage: ['crit', 'MAJOR DISRUPTION', 'Fare gates offline · Data Centre A power lost · INC-0042'],
+    degraded: ['warn', 'DEGRADED', 'Fare gates slow at Woodlands · INC-0042 · engineer working'],
+    recovering: ['warn', 'RECOVERING', 'New servers starting · INC-0042'],
+    healthy: ['ok', 'SERVICE RESTORED', 'Gantries normal · engineer closing INC-0042'],
+    resolved: ['ok', 'ALL SYSTEMS NORMAL', 'INC-0042 resolved'],
+  }[wd];
+  b.className = 'w-banner ' + B[0]; b.innerHTML = '<b>' + B[1] + '</b><span>' + esc(B[2]) + '</span>';
+  // Woodlands marker
+  const hot = $('stn3'); hot.className = 'stn hot ' + (wd === 'outage' ? 'crit' : (wd === 'degraded' || wd === 'recovering') ? '' : 'ok');
+  // other affected stations during outage
+  STATIONS.forEach((_, i) => { if (i === 3) return; const e = $('stn' + i); e.className = 'stn' + (wd === 'outage' ? ' hot crit' : ''); });
+  // data centres
+  const inc = wd !== 'normal';
+  const A = $('wDcA'), Bx = $('wDcB');
+  if (!inc) { A.className = 'dcbox ok'; A.innerHTML = '<div class="h"><span class="dot ok"></span>Data Centre A</div><div class="s">Active · serving all traffic</div>'; Bx.className = 'dcbox mute'; Bx.innerHTML = '<div class="h"><span class="dot mute"></span>Data Centre B</div><div class="s">Standby · ready</div>'; }
+  else {
+    A.className = 'dcbox crit'; A.innerHTML = '<div class="h"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#FF7A7A" stroke-width="2.5" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>Data Centre A</div><div class="s">Offline · power lost 07:59:58</div>';
+    if (s.fo) { Bx.className = 'dcbox ok'; Bx.innerHTML = '<div class="h"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#3FC383" stroke-width="2.5" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg>Data Centre B</div><div class="s">Active · took over after failover</div>'; }
+    else { Bx.className = 'dcbox mute'; Bx.innerHTML = '<div class="h"><span class="dot mute"></span>Data Centre B</div><div class="s">Standby · not serving traffic</div>'; }
+  }
+  // servers
+  let srvs = ''; const list = inc ? (s.fo ? s.srv.split('') : []) : ['r', 'r'];
+  $('wSrvLbl').textContent = !inc ? 'Servers running in Data Centre A' : (s.fo ? 'Servers running in Data Centre B' : 'Servers running: none (Data Centre A has no power)');
+  for (let i = 0; i < 6; i++) {
+    const st = list[i];
+    if (!st) { srvs += '<div class="srv"><div class="n">empty slot</div><div class="c">–</div><div class="b"><i></i></div></div>'; continue; }
+    const name = (inc ? 'gates-b-0' : 'gates-a-0') + (i + 1);
+    if (st === 'p') { srvs += '<div class="srv pend"><div class="n">' + name + '</div><div class="c">Starting…</div><div class="b"><i style="width:30%;background:var(--warn)"></i></div></div>'; continue; }
+    const cpu = !inc ? 23 : (wd === 'degraded' ? 99 - (i % 2) : (wd === 'recovering' ? 70 : 34));
+    srvs += '<div class="srv run ' + (cpu > 85 ? 'hot' : 'cool') + '"><div class="n">' + name + '</div><div class="c">' + cpu + '%</div><div class="b"><i style="width:' + cpu + '%"></i></div></div>';
+  }
+  $('wSrvs').innerHTML = srvs;
+  // events
+  let ev = '';
+  const evs = s && (s.mode === 'play' || s.mode === 'done') ? s.ev.slice().reverse().slice(0, 7) : [];
+  if (!evs.length) ev = '<div class="ev"><span class="tm">' + clockStr(7 * 3600 + 55 * 60 + (now() - W.idleT0)) + '</span><span class="lv" style="color:var(--ok)">OK</span><span class="tx">All services healthy</span></div>';
+  evs.forEach(([t, c]) => { const [lv, tx] = eventText(c); ev += '<div class="ev"><span class="tm">' + clockStr(BASE_INC + t) + '</span><span class="lv" style="color:' + LV_COLOR[lv] + '">' + lv + '</span><span class="tx">' + esc(tx) + '</span></div>'; });
+  $('wEvents').innerHTML = ev;
+  // idle banner + results
+  $('wIdle').hidden = !!(s && (s.mode === 'play' || s.mode === 'intro' || s.mode === 'done'));
+  if (s && s.mode === 'done') renderWallResults(); else $('wResults').hidden = true;
+}
+function renderWallResults() {
+  const s = W.s; const { r, stars } = resultsHtml(s, true);
+  let sk = ''; SKILLS.forEach((k, i) => { sk += '<div class="skill"><div class="k" style="color:' + k.k + '">STEP ' + (i + 1) + '</div><div class="t">' + esc(k.t) + '</div><div class="d">' + esc(k.d) + '</div><div class="m">' + esc(k.m) + '</div></div>'; });
+  $('wResults').innerHTML = '<div class="wr-top"><div><div class="k">INCIDENT RESOLVED</div><h1>Service resumed.</h1><p>The North-South Line is moving again. ' + fmtN(W.heldFinal || W.held) + ' commuters are on their way.</p></div><div class="wr-rating"><div class="stars">' + stars + '</div><div class="r">' + r.name + '</div><div class="s">Engineer rating · based on hints and wrong moves</div></div></div>' +
+    '<div class="wr-stats"><div class="wr-stat"><div class="l">Time to resolve</div><div class="v">' + fmtMMSS(s.el) + '</div></div><div class="wr-stat"><div class="l">Hints used</div><div class="v" style="color:var(--warn)">' + s.hn + '</div></div><div class="wr-stat"><div class="l">Wrong moves</div><div class="v" style="color:var(--crit-fg)">' + s.wr + '</div></div><div class="wr-stat"><div class="l">Servers scaled</div><div class="v" style="color:var(--ok)">2 → ' + s.want + '</div></div></div>' +
+    '<section class="wr-skills"><h2>What you just did is real cloud engineering<span>Each step is a skill taught in the course</span></h2><div class="skills">' + sk + '</div></section><div class="wr-next">Next engineer: step up to the laptop</div>';
+  $('wResults').hidden = false;
+}
+function renderWallTick() {
+  const s = W.s; const wd = worldOf(s); const m = W.metrics;
+  const el = wallEl();
+  $('wClock').textContent = el == null ? clockStr(7 * 3600 + 55 * 60 + (now() - W.idleT0)) : clockStr(BASE_INC + el);
+  const linked = W.lastMsg && now() - W.lastMsg < 7;
+  $('wLink').innerHTML = '<span class="dot ' + (linked ? 'ok' : 'mute') + '"></span> ' + (linked ? 'Linked to workstation' : 'Waiting for workstation');
+  // KPIs
+  $('kAvail').textContent = Math.round(m.avail) + '%'; $('kAvail').style.color = m.avail < 50 ? 'var(--crit-fg)' : m.avail < 99 ? 'var(--warn)' : 'var(--ok)';
+  $('kAvailS').textContent = wd === 'outage' ? 'All 96 gantries rejecting cards' : wd === 'degraded' ? 'Online but slow on backup servers' : wd === 'recovering' ? 'Recovering as servers join' : 'All gantries normal';
+  $('kTaps').textContent = fmtN(m.taps); $('kTaps').style.color = m.taps > 20000 ? 'var(--crit-fg)' : 'var(--fg)';
+  const q = W.crowd.queueCount();
+  if (wd === 'outage' || wd === 'degraded' || wd === 'recovering') W.held += q * 12 * 0.02;
+  if (wd === 'resolved' && !W.heldFinal) W.heldFinal = W.held;
+  if (wd === 'normal') { W.held = 0; W.heldFinal = 0; }
+  $('kHeld').textContent = fmtN(W.held);
+  const held = wd === 'outage' ? 4 : (wd === 'degraded' ? 3 : (wd === 'recovering' ? 1 : 0));
+  $('kTrains').textContent = held + ' of 5'; $('kTrains').style.color = held ? 'var(--warn)' : 'var(--fg)';
+  $('kTrainsS').textContent = held ? 'Held while platforms are crowded' : 'Running to timetable';
+  $('wWait').textContent = fmtN(q * 12);
+  const wait = wd === 'outage' ? 'No entry' : (q < 5 ? '0m 05s' : (Math.floor(q * 0.8 / 60) + 'm ' + String(Math.round(q * 0.8) % 60).padStart(2, '0') + 's'));
+  $('wAvgWait').textContent = wait;
+  $('wGates').innerHTML = wd === 'outage' ? '<span style="color:var(--crit-fg)">0 working</span> / 12' : wd === 'degraded' ? '<span style="color:var(--warn)">12 slow</span> / 12' : '12 / 12';
+  // charts
+  $('vCpu').textContent = wd === 'outage' ? 'No data' : Math.round(m.cpu) + '%'; $('vCpu').style.color = wd === 'outage' ? 'var(--crit-fg)' : colorFor('cpu', m.cpu);
+  $('vTaps').textContent = (m.taps / 1000).toFixed(1) + 'k'; $('vTaps').style.color = colorFor('taps', m.taps);
+  $('vAvail').textContent = Math.round(m.avail) + '%'; $('vAvail').style.color = colorFor('avail', m.avail);
+  const lab = { labels: true };
+  drawChart($('wcCpu'), m.hist.cpu, 100, colorFor('cpu', m.cpu), Object.assign({ threshold: 80, ticks: [0, 50, 100], fmt: (t) => t + '%' }, lab));
+  drawChart($('wcTaps'), m.hist.taps, 60000, colorFor('taps', m.taps), Object.assign({ ticks: [0, 30000, 60000], fmt: (t) => (t / 1000) + 'k' }, lab));
+  drawChart($('wcAvail'), m.hist.avail, 100, colorFor('avail', m.avail), Object.assign({ ticks: [0, 50, 100], fmt: (t) => t + '%' }, lab));
+  if (!s || s.mode !== 'play') renderWallStateClockOnly();
+}
+function renderWallStateClockOnly() { if (!W.s || (W.s.mode !== 'play' && W.s.mode !== 'done')) { const first = $('wEvents').querySelector('.tm'); if (first) first.textContent = clockStr(7 * 3600 + 55 * 60 + (now() - W.idleT0)); } }
+function moveTrains(dt, wd) {
+  const heldN = wd === 'outage' ? 4 : (wd === 'degraded' ? 3 : (wd === 'recovering' ? 1 : 0));
+  W.trains.forEach((t, i) => {
+    const held = i < heldN;
+    if (!held) {
+      if (t.dwell > 0) t.dwell -= dt;
+      else {
+        const nx = t.x + t.d * dt * 0.022;
+        const hit = STN_X.find((sx) => (t.x - sx) * (nx - sx) < 0);
+        t.x = nx; if (hit !== undefined) { t.x = hit; t.dwell = 1.6; }
+        if (t.x > 0.985) { t.x = 0.985; t.d = -1; } if (t.x < 0.015) { t.x = 0.015; t.d = 1; }
+      }
+    }
+    const e = $('trn' + i); if (!e) return;
+    e.style.left = (t.x * 100).toFixed(2) + '%'; e.style.top = t.d > 0 ? '1.5%' : '22%';
+    e.style.background = held ? 'var(--warn)' : 'var(--ok)';
+  });
+}
+
+/* Crowd: top-down concourse, dots queue at the gantries */
+class Crowd {
+  constructor(cv) { this.cv = cv; this.p = []; this.spawnAcc = 0; this.passAcc = 0; this.W = 1000; this.H = 430; this.gx = 600; this.gates = []; for (let i = 0; i < 12; i++) this.gates.push(52 + i * 28); for (let i = 0; i < 26; i++) this.spawn(true); }
+  queueCount() { return this.p.filter((d) => d.st === 'q' || d.st === 'w').length; }
+  spawn(scatter) { const top = Math.random() < 0.5; const d = { x: scatter ? 20 + Math.random() * 400 : -6, y: (top ? 105 : 315) + (Math.random() - 0.5) * 60, st: 'w', slot: -1, sp: 70 + Math.random() * 40 }; this.p.push(d); }
+  burst(n) { for (let i = 0; i < n; i++) this.spawn(true); }
+  slotPos(k) { const c = Math.floor(k / 12), r = k % 12; const jx = ((k * 37) % 7) - 3, jy = ((k * 53) % 9) - 4; return [this.gx - 16 - c * 11 + jx, this.gates[r] + 8 + jy * 0.8]; }
+  update(dt, wd) {
+    const spawnRate = { normal: 2.6, outage: 3.2, degraded: 3.2, recovering: 3.0, healthy: 2.6, resolved: 2.4 }[wd];
+    const passRate = { normal: 5, outage: 0, degraded: 0.6, recovering: 3, healthy: 9, resolved: 6 }[wd];
+    this.spawnAcc += dt * spawnRate;
+    while (this.spawnAcc >= 1) { this.spawnAcc -= 1; if (this.p.length < 520) this.spawn(false); }
+    // queue order: assign slots by arrival
+    const queued = this.p.filter((d) => d.st === 'w' || d.st === 'q');
+    queued.forEach((d, i) => { d.slot = i; });
+    this.passAcc += dt * passRate;
+    while (this.passAcc >= 1 && queued.length) {
+      this.passAcc -= 1; const d = queued.shift(); const g = this.gates[Math.floor(Math.random() * 12)] + 8;
+      d.st = 'p'; d.ty = g; d.phase = 0;
+      queued.forEach((q, i) => { q.slot = i; });
+    }
+    if (!queued.length) this.passAcc = Math.min(this.passAcc, 1);
+    this.p.forEach((d) => {
+      let tx, ty;
+      if (d.st === 'w' || d.st === 'q') { [tx, ty] = this.slotPos(d.slot); }
+      else if (d.st === 'p') { if (d.phase === 0) { tx = this.gx + 14; ty = d.ty; } else { tx = 930; ty = d.ty < 215 ? 115 : 275; } }
+      const dx = tx - d.x, dy = ty - d.y, dist = Math.hypot(dx, dy); const step = d.sp * dt;
+      if (dist <= step) { d.x = tx; d.y = ty; if (d.st === 'w') d.st = 'q'; else if (d.st === 'p') { if (d.phase === 0) d.phase = 1; else d.st = 'gone'; } }
+      else { d.x += dx / dist * step; d.y += dy / dist * step; }
+    });
+    this.p = this.p.filter((d) => d.st !== 'gone');
+    this.wd = wd;
+  }
+  draw() {
+    const cv = this.cv; if (!cv.isConnected || cv.offsetParent === null) return;
+    const { w, h } = sizeCanvas(cv); const g = cv.getContext('2d');
+    const sc = Math.min(w / this.W, h / this.H); const ox = (w - this.W * sc) / 2, oy = (h - this.H * sc) / 2;
+    g.clearRect(0, 0, w, h); g.save(); g.translate(ox, oy); g.scale(sc, sc);
+    // floor
+    g.fillStyle = '#0E131A'; g.strokeStyle = '#2F3846'; g.lineWidth = 2; g.beginPath(); g.roundRect ? g.roundRect(1, 1, this.W - 2, this.H - 2, 6) : g.rect(1, 1, this.W - 2, this.H - 2); g.fill(); g.stroke();
+    // paid area tint
+    g.fillStyle = 'rgba(90,169,255,0.035)'; g.fillRect(this.gx, 2, this.W - this.gx - 2, this.H - 4);
+    // entrances
+    g.fillStyle = '#0E131A'; g.fillRect(0, 70, 4, 70); g.fillRect(0, 280, 4, 70);
+    g.setLineDash([6, 5]); g.strokeStyle = '#4A5464'; g.beginPath(); g.moveTo(3, 70); g.lineTo(3, 140); g.moveTo(3, 280); g.lineTo(3, 350); g.stroke(); g.setLineDash([]);
+    // labels
+    g.fillStyle = '#7E8896'; g.font = '600 12px Inter, sans-serif'; g.textBaseline = 'top';
+    g.fillText('UNPAID AREA · ENTRANCES', 16, 14); g.fillText('PAID AREA', this.gx + 36, 14);
+    g.fillText('ENTRANCE', 14, 54); g.fillText('ENTRANCE', 14, 264);
+    // escalators
+    [[900, 60], [900, 220]].forEach(([x, y]) => { g.fillStyle = '#141A22'; g.fillRect(x, y, 70, 110); g.strokeStyle = '#3A4352'; g.strokeRect(x, y, 70, 110); g.fillStyle = '#1A212B'; for (let i = 0; i < 110; i += 12) g.fillRect(x + 2, y + i, 66, 6); });
+    g.fillStyle = '#7E8896'; g.fillText('TO PLATFORMS', 893, 340);
+    // gate line
+    g.fillStyle = '#3A4352'; g.fillRect(this.gx - 1, 40, 2, 350);
+    // dots
+    this.p.forEach((d) => { g.fillStyle = d.st === 'p' && d.phase === 1 ? '#3FC383' : (d.st === 'p' ? '#9EE6C0' : '#C9D6E8'); g.beginPath(); g.arc(d.x, d.y, 3.6, 0, Math.PI * 2); g.fill(); });
+    // gantries
+    const col = { outage: '#FF5C5C', degraded: '#F5B041', recovering: '#F5B041' }[this.wd] || '#3FC383';
+    const blinkOff = this.wd === 'outage' && Math.floor(performance.now() / 500) % 2 === 0;
+    this.gates.forEach((y) => { g.fillStyle = '#1A212B'; g.fillRect(this.gx - 9, y, 18, 16); g.strokeStyle = blinkOff ? '#6B2228' : col; g.lineWidth = 2.5; g.strokeRect(this.gx - 9, y, 18, 16); });
+    g.restore();
+  }
+}
+
+/* =====================================================================
+   ROLE SWITCHING
+   ===================================================================== */
+let Role = 'chooser';
+function showRole(r) {
+  Role = r;
+  $('chooser').hidden = r !== 'chooser'; $('ws').hidden = r !== 'ws'; $('wall').hidden = r !== 'wall';
+  document.body.className = 'role-' + (r === 'ws' ? 'ws' : r);
+  if (r === 'ws') { initWorkstation(); try { history.replaceState(null, '', '#workstation'); } catch (e) { /* ignore */ } $('boothLbl').textContent = Sync.booth; renderAll(); pushState(); }
+  else if (r === 'wall') { initWall(); try { history.replaceState(null, '', '#wall'); } catch (e) { /* ignore */ } Sync.send('hello', {}); }
+  else { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* ignore */ } }
+  if (r !== 'chooser') store('smrt.role', r);
+}
+function initChooser() {
+  $('boothInput').value = Sync.booth;
+  $('boothInput').addEventListener('change', () => { Sync.setBooth($('boothInput').value); $('boothInput').value = Sync.booth; });
+  $('pickWs').addEventListener('click', () => { Sync.setBooth($('boothInput').value); showRole('ws'); });
+  $('pickWall').addEventListener('click', () => { Sync.setBooth($('boothInput').value); showRole('wall'); FS.enter(); });
+  Sync.onRoomState = (st) => { const c = $('syncChip'); if (st === 'on') { c.className = 'chip ok'; c.textContent = 'Online live link ready'; } else if (st === 'lan') { c.className = 'chip ok'; c.textContent = 'Booth server link ready'; } else if (st === 'off') { c.className = 'chip mute'; c.textContent = 'Same-computer link only'; } };
+}
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && Role === 'ws') {
+    e.preventDefault();
+    if (!$('foOv').hidden) { $('foOv').hidden = true; return; }
+    if (performance.now() - FS.lastExit < 500) { showMenu(); return; } // Esc just left fullscreen: keep the menu open
+    openMenu();
+  }
+});
+
+/* boot */
+Sync.booth = (store('smrt.booth') || '1').replace(/[^a-z0-9]/g, '') || '1';
+Sync.init();
+initChooser();
+const hash = location.hash.replace('#', '');
+if (hash === 'wall') showRole('wall'); else if (hash === 'workstation') showRole('ws'); else showRole('chooser');
+})();
+</script>
