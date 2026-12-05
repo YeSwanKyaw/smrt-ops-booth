@@ -38,10 +38,10 @@ HTML, CSS, JavaScript and Python.
 
    On Windows, use `py server.py` if `python` is not recognised.
 
-4. Open the following pages in your browser:
-   - [Engineer workstation](http://localhost:8000/#workstation)
-   - [Live operations dashboard](http://localhost:8000/#wall)
-
+4. Once the local server is running, open:
+   - Engineer workstation: `http://localhost:8000/#workstation`
+   - Live operations dashboard: `http://localhost:8000/#wall`
+     
 ## Additional Screenshots
 
 - [Incident management](screenshots/incident.png)
