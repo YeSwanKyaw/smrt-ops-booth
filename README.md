@@ -1,82 +1,55 @@
 # SMRT Operations Centre Simulation
 
-An interactive, dual-screen IT operations simulation developed for Republic Polytechnic's Open House.
+An interactive IT operations simulation developed for Republic Polytechnic Open House. Visitors take on the role of an IT engineer, investigating and resolving a simulated MRT fare gate outage using network troubleshooting, data centre failover and server scaling.
 
-The application challenges participants to act as IT operations engineers, diagnose an MRT fare gate outage and restore services through infrastructure troubleshooting and incident management.
+## Screenshots
+
+### Critical outage
+![Critical outage](screenshots/Dashboard.png)
+
+### Service recovery
+![Service recovery](screenshots/Recovery.png)
+
+### Stabilised operations
+![Stabilised operations](screenshots/Settled.png)
 
 ## Key Features
 
-- Interactive command-line troubleshooting
-- Live infrastructure monitoring dashboard
-- Simulated data centre failover
-- Server auto-scaling simulation
-- Incident ticket management
-- Real-time synchronisation between workstation and dashboard
-- Multiple independent booth sessions
-- Offline operation without external dependencies
+- Live operations dashboard with simulated train movements and commuter congestion.
+- Incident management with a guided 12-objective runbook.
+- Interactive terminal for network troubleshooting and log analysis.
+- Data centre failover and server scaling simulation.
+- Infrastructure monitoring and service recovery verification.
+- Synchronised engineer workstation and live display.
 
-## Technical Stack
+## Technology Stack
 
-| Component | Technology |
-|---|---|
-| Frontend | HTML, CSS, JavaScript |
-| Backend | Python 3 |
-| Communication | HTTP API, JSON |
-| Networking | Local Area Network (LAN) |
-| Server | Python ThreadingHTTPServer |
+HTML, CSS, JavaScript and Python.
 
-## System Architecture
+## How to Run
 
-The application consists of three main components:
+1. Clone or download this repository.
+2. Install Python 3.
+3. Open a terminal in the project folder and run:
 
-- **Engineer Workstation:** Interactive troubleshooting and incident resolution interface.
-- **Python Server:** Manages application state and synchronises connected screens through HTTP APIs.
-- **Operations Dashboard:** Displays infrastructure status and incident updates.
+   ```bash
+   python server.py
+   ```
 
-## Getting Started
+   On Windows, use `py server.py` if `python` is not recognised.
 
-### Requirements
+4. Open the following pages in your browser:
+   - [Engineer workstation](http://localhost:8000/#workstation)
+   - [Live operations dashboard](http://localhost:8000/#wall)
 
-- Python 3
-- Modern web browser
-- Second display or computer (optional)
+## Additional Screenshots
 
-### Run the Application
-
-Clone the repository:
-
-    git clone https://github.com/YeSwanKyaw/smrt-ops-booth.git
-    cd smrt-ops-booth
-
-Start the server:
-
-    python server.py
-
-Open the workstation:
-
-    http://localhost:8000
-
-Open the operations dashboard:
-
-    http://localhost:8000/#wall
-
-For a separate dashboard computer, connect both devices to the same local network and use the server's local IP address.
-
-Windows and macOS startup scripts are also provided.
-
-## Project Status
-
-Currently in development for Republic Polytechnic's Open House.
-
-## Learning Outcomes
-
-- IT incident management
-- Infrastructure monitoring
-- Disaster recovery and service continuity
-- Cloud computing and auto-scaling concepts
-- Client-server architecture
-- Network communication
+- [Incident management](screenshots/Incident%20pic.png)
+- [Monitoring](screenshots/Monitoring%20pic.png)
+- [Terminal](screenshots/Terminal%20pic.png)
+- [Data centres](screenshots/Datacenters%20pic.png)
+- [Auto scaling](screenshots/Autoscaling%20pic.png)
 
 ## Disclaimer
 
-This is an educational simulation, not an actual SMRT production system. It is designed for trusted local network use, not public internet deployment.
+This is an educational simulation, not an official SMRT application. All incidents, infrastructure and operational metrics are simulated.
