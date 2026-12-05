@@ -5,13 +5,13 @@ An interactive IT operations simulation developed for Republic Polytechnic Open 
 ## Screenshots
 
 ### Critical outage
-![Critical outage](screenshots/Dashboard.png)
+![Critical outage](screenshots/dashboard.png)
 
 ### Service recovery
-![Service recovery](screenshots/Recovery.png)
+![Service recovery](screenshots/recovery.png)
 
 ### Stabilised operations
-![Stabilised operations](screenshots/Settled.png)
+![Stabilised operations](screenshots/settled.png)
 
 ## Key Features
 
@@ -44,11 +44,11 @@ HTML, CSS, JavaScript and Python.
 
 ## Additional Screenshots
 
-- [Incident management](screenshots/Incident%20pic.png)
-- [Monitoring](screenshots/Monitoring%20pic.png)
-- [Terminal](screenshots/Terminal%20pic.png)
-- [Data centres](screenshots/Datacenters%20pic.png)
-- [Auto scaling](screenshots/Autoscaling%20pic.png)
+- [Incident management](screenshots/incident.png)
+- [Monitoring](screenshots/monitoring.png)
+- [Terminal](screenshots/terminal.png)
+- [Data centres](screenshots/cloud-console.png)
+- [Auto scaling](screenshots/auto-scaling.png)
 
 ## Disclaimer
 
